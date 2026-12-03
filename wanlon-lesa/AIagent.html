@@ -7,151 +7,17 @@
     <!-- 引入Google在线哥特体（全用户兼容） -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&display=swap">
     <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        /* 全局样式重置 + 液态玻璃基础配置 */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            user-select: none;
-        }
 
-        /* 全局图片样式：强制覆盖，配合滑动框统一高度 */
-        img {
-            width: 100%;
-            height: 100%;
-            display: block;
-            object-fit: cover;
-            /* 裁剪保持比例，不拉伸 */
-            border: 0;
-        }
+    <!-- 本地依赖：Markdown 渲染 / XSS 净化 / 代码高亮（已下载到 vendor/，不依赖 CDN） -->
+    <link rel="stylesheet" href="vendor/highlight-dark.min.css">
+    <script src="vendor/marked.min.js" defer></script>
+    <script src="vendor/purify.min.js" defer></script>
+    <script src="vendor/highlight.min.js" defer></script>
+    <link rel="stylesheet" href="style.css?v=30">
+<style>
 
-        body {
-            font-family: "Gothic A1", "Eagle Lake", Century Gothic, Arial, sans-serif;
-            min-height: 100vh;
-            background: linear-gradient(135deg, #f5f5f5 0%, #e0e0e0 50%, #333 50%, #111 100%);
-            background-attachment: fixed;
-            color: #000;
-            padding-bottom: 50px;
-            padding: 0 10px;
-            /* 手机端左右留边 */
-        }
-
-        /* 液态玻璃核心样式 */
-        .glass {
-            background: rgba(255, 255, 255, 0.25);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.4);
-            border-radius: 16px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-            margin: 0 auto 40px;
-            /* 模块之间留间距，居中 */
-        }
-
-        header {
-            position: sticky;
-            top: 0;
-            z-index: 999;
-            padding: 10px 16px;
-            width: 100%;
-            max-width: 1200px;
-        }
-
-        nav {
-            width: 100%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            /* 手机端导航换行 */
-        }
-
-        /* 导航栏logo容器：文字+图片水平居中，文字左、logo右 */
-        .logo {
-            font-weight: bold;
-            font-size: 24px;
-            color: #000;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            /* 文字和logo的间距 */
-        }
-
-        /* 导航栏本地小logo：圆角+柔化边缘+防变形 */
-        .Wanlon-logo {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            /* 圆润圆角 */
-            filter: blur(0.8px);
-            /* 柔化边缘 */
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-            object-fit: cover;
-        }
-
-        ul {
-            list-style: none;
-            display: flex;
-            gap: 16px;
-            /* 缩小导航间距，适配手机 */
-            margin-top: 10px;
-        }
-
-        a {
-            color: #000;
-            text-decoration: none;
-            font-size: 16px;
-            /* 缩小导航文字 */
-            transition: all 0.3s ease;
-            padding: 6px 10px;
-            border-radius: 8px;
-        }
-
-        a:hover {
-            background: rgba(0, 0, 0, 0.1);
-            backdrop-filter: blur(4px);
-        }
-
-        .hero {
-            max-width: 1200px;
-            padding: 30px 20px;
-            text-align: center;
-        }
-
-        .hero h1 {
-            margin: 0 0 16px;
-            font-size: 36px;
-            /* 缩小主标题，适配手机 */
-            font-weight: bold;
-        }
-
-        .hero p {
-            margin: 0 0 24px;
-            font-size: 18px;
-            color: #333;
-            line-height: 1.6;
-        }
-
-        .buttons {
-            display: flex;
-            justify-content: center;
-            gap: 15px;
-            flex-wrap: wrap;
-        }
-
-        .btn {
-            display: inline-block;
-            padding: 10px 20px;
-            border-radius: 12px;
-            text-decoration: none;
-            font-weight: bold;
-            font-size: 16px;
-            transition: all 0.3s ease;
-            border: 1px solid rgba(255, 255, 255, 0.6);
-        }
-
-        .btn.contact {
+        /* 抵消 body 左右内边距，让导航栏铺满整行 */
+    .btn.contact {
             background: rgba(0, 0, 0, 0.8);
             color: #fff;
         }
@@ -202,7 +68,7 @@
 
         /* ========== AI聊天模块样式 ========== */
         .ai-chat-container {
-            max-width: 800px;
+            max-width: 1200px;
             margin: 40px auto;
             display: flex;
             flex-direction: column;
@@ -439,6 +305,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            align-self: stretch;
         }
 
         #send-btn:hover {
@@ -517,6 +384,189 @@
                 padding: 12px 16px;
             }
         }
+        /* ================= 新增：多行输入框 ================= */
+        /* 关键修复：.input-wrapper 默认 align-items:stretch，会把 textarea 的高度
+           强行拉成容器高度，导致它永远长不高、内容被自己裁掉。
+           改成 flex-end，让 textarea 按内容高度自由伸缩，按钮贴底。 */
+        .input-wrapper {
+            align-items: flex-end;
+        }
+
+        #user-input {
+            resize: none;
+            /* 让浏览器按内容自动撑高（Chrome/Edge 123+） */
+            field-sizing: content;
+            --wl-pad-y: 14px;
+            /* 最多显示 4 行；敲到第 5 行就超出上限，滚动条出现 */
+            max-height: calc(1.5em * 4 + var(--wl-pad-y) * 2);
+            min-height: calc(1.5em + var(--wl-pad-y) * 2);
+            line-height: 1.5;
+            box-sizing: border-box;
+            /* 内容没超过 max-height 时不会有滚动条；超了才出现 */
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(0, 0, 0, 0.28) transparent;
+            /* 原样式是 transition: all，会把高度也做动画，导致看起来"卡在展开态"。这里只过渡颜色 */
+            transition: border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* 移动端上下内边距变小，同步调整，保证仍是 4 行可见 */
+        @media (max-width: 768px) {
+            #user-input {
+                --wl-pad-y: 12px;
+            }
+        }
+
+        /* —— 液态玻璃滚动条（Chromium / Edge / Safari）—— */
+        #user-input::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        #user-input::-webkit-scrollbar-track {
+            background: transparent;
+            margin: 6px 0;
+        }
+
+        #user-input::-webkit-scrollbar-thumb {
+            /* 输入框是白底，纯白滑块会看不见，所以做成"深色玻璃" */
+            background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.18));
+            border: 2px solid transparent;
+            background-clip: padding-box;
+            border-radius: 999px;
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.75),
+                        inset 0 -1px 2px rgba(0, 0, 0, 0.08),
+                        0 1px 3px rgba(0, 0, 0, 0.15);
+            min-height: 30px;
+        }
+
+        #user-input::-webkit-scrollbar-thumb:hover {
+            background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.28));
+        }
+
+        /* 去掉上下箭头按钮 */
+        #user-input::-webkit-scrollbar-button {
+            display: none;
+            height: 0;
+            width: 0;
+        }
+
+        #user-input::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
+        /* 发送中按钮变为「停止」 */
+        #send-btn.is-stopping {
+            background: linear-gradient(135deg, #ff6b6b, #c0392b);
+        }
+
+        /* ================= 新增：Markdown 正文排版 ================= */
+        /* 原页面 body 设了 user-select:none，聊天内容无法用鼠标选中，这里放开 */
+        .message .content {
+            user-select: text;
+        }
+
+        /* 用户消息保留输入时的换行（否则多行会挤成一行） */
+        .message.user .content {
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .message .content p { margin: 0 0 8px; }
+        .message .content p:last-child { margin-bottom: 0; }
+        .message .content h1,
+        .message .content h2,
+        .message .content h3,
+        .message .content h4 { margin: 12px 0 8px; line-height: 1.3; }
+        .message .content h1 { font-size: 1.4em; }
+        .message .content h2 { font-size: 1.25em; }
+        .message .content h3 { font-size: 1.1em; }
+        .message .content ul,
+        .message .content ol { margin: 8px 0 8px 22px; }
+        .message .content li { margin: 4px 0; }
+        .message .content a { color: #1a73e8; text-decoration: underline; word-break: break-word; }
+        .message .content blockquote {
+            margin: 8px 0;
+            padding: 6px 12px;
+            border-left: 3px solid rgba(0, 0, 0, 0.2);
+            color: #555;
+        }
+        .message .content table {
+            border-collapse: collapse;
+            margin: 8px 0;
+            display: block;
+            overflow-x: auto;
+            max-width: 100%;
+        }
+        .message .content th,
+        .message .content td {
+            border: 1px solid rgba(0, 0, 0, 0.15);
+            padding: 6px 10px;
+            text-align: left;
+        }
+        .message .content th { background: rgba(0, 0, 0, 0.05); }
+        .message .content hr {
+            border: none;
+            border-top: 1px solid rgba(0, 0, 0, 0.15);
+            margin: 12px 0;
+        }
+
+        /* 行内代码 */
+        .message .content code:not(pre code) {
+            background: rgba(0, 0, 0, 0.08);
+            padding: 2px 6px;
+            border-radius: 5px;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 0.9em;
+        }
+
+        /* 代码块 */
+        .message .content pre {
+            background: #0d1117;
+            color: #e6edf3;
+            padding: 12px 14px;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin: 10px 0;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .message .content pre code {
+            background: none;
+            padding: 0;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        }
+
+        /* 头像改成图片：父容器裁成圆形，图片铺满 */
+        .message .avatar {
+            overflow: hidden;
+        }
+
+        .message .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* 机器人头像是竖图，默认居中会把脸切掉，往上挪到脸部位置 */
+        .message.bot .avatar img {
+            object-position: center 8%;
+        }
+
+        /* 流式输出末尾的闪烁光标 */
+        .streaming-cursor {
+            display: inline-block;
+            width: 7px;
+            height: 1em;
+            margin-left: 2px;
+            vertical-align: text-bottom;
+            background: currentColor;
+            animation: wl-blink 1s steps(2, start) infinite;
+        }
+
+        @keyframes wl-blink { to { visibility: hidden; } }
+
     </style>
 </head>
 
@@ -525,10 +575,10 @@
         <nav>
             <div class="logo">
                 Wanlon-lesa
-                <img src="/images/Wanlon-logo.png" alt="Wanlon-lesa nav logo" class="Wanlon-logo">
+                <img src="../images/Wanlon-logo.png" alt="Wanlon-lesa nav logo" class="Wanlon-logo">
             </div>
             <ul>
-                <li><a href="index.html">Home</a></li>
+                <li><a href="wanlon_home.html">Home</a></li>
                 <li><a href="about.html">About</a></li>
                 <li><a href="Files.html">Files</a></li>
                 <li><a href="AIagent.html">AI Agent</a></li>
@@ -551,254 +601,396 @@
             </div>
         </div>
 
-        <!-- 聊天消息区域 -->
-        <div class="chat-messages">
-            <!-- 初始欢迎消息 -->
-            <div class="message bot">
-                <div class="avatar">
-                    <i class="fas fa-robot"></i>
-                </div>
-                <div class="content">
-                    Hello，I am Wanlon-Ciraduro, the royal AI agent of the Wanlon Empire.
-                    What's your name? How can I help you?
-                </div>
-            </div>
-        </div>
+        <!-- 聊天消息区域（欢迎语由 JS 作为第一条消息插入） -->
+        <div class="chat-messages"></div>
 
         <!-- 输入区域 -->
         <div class="chat-input-container">
             <div class="input-wrapper">
-                <input type="text" id="user-input" placeholder="Input your questions..." autocomplete="off">
-                <button id="send-btn">
+                <textarea id="user-input" rows="1" placeholder="Input your questions..." autocomplete="off"></textarea>
+                <button id="send-btn" title="Send">
                     <i class="fas fa-paper-plane"></i>
                 </button>
             </div>
             <div class="input-hint">
-                <small>Press Enter to send, Shift+Enter to line break</small>
+                <small>Enter to send · Shift+Enter for a new line</small>
             </div>
         </div>
     </section>
     <script>
-        // 等待DOM加载完成
-        document.addEventListener('DOMContentLoaded', function () {
-            // 获取或创建会话ID（每个标签页独立）
-            let conversationId = sessionStorage.getItem('wanlon_conversation_id');
-            if (!conversationId) {
-                conversationId = 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 8);
-                sessionStorage.setItem('wanlon_conversation_id', conversationId);
-            }
-            // 获取DOM元素
-            const chatContainer = document.querySelector('.ai-chat-container');
-            const minimizeBtn = document.querySelector('.minimize-btn');
-            const chatMessages = document.querySelector('.chat-messages');
-            const userInput = document.getElementById('user-input');
-            const sendBtn = document.getElementById('send-btn');
-            const saveBtn = document.querySelector('.save-chat-btn');
-            if (saveBtn) {
-                saveBtn.addEventListener('click', saveChatHistory);
-            }
-            // 最小化/最大化功能
-            minimizeBtn.addEventListener('click', function () {
-                chatContainer.classList.toggle('minimized');
-                const icon = this.querySelector('i');
-                if (chatContainer.classList.contains('minimized')) {
-                    icon.className = 'fas fa-window-maximize';
-                    this.title = 'Maximize';
-                } else {
-                    icon.className = 'fas fa-window-minimize';
-                    this.title = 'Minimize';
-                }
-            });
+// ===== Wanlon AI 聊天模块（改造版）=====
+// 改动要点：SSE 流式输出 / Markdown 渲染 / 发送中可停止 / 多行输入 / 修复未定义变量
+document.addEventListener('DOMContentLoaded', function () {
+    // ---------- 配置 ----------
+    // 后端地址（换服务只改这一行）
+    const API_BASE = 'https://wanlon-ai-backend.onrender.com';
+    const STREAM_URL = API_BASE + '/chat/stream';     // 新接口，SSE 流式
 
-            // 添加消息到聊天区域
-            function addMessage(content, isUser = false) {
-                const messageDiv = document.createElement('div');
-                messageDiv.className = `message ${isUser ? 'user' : 'bot'}`;
+    // ---------- 会话 ID（每个标签页独立）----------
+    let conversationId = sessionStorage.getItem('wanlon_conversation_id');
+    if (!conversationId) {
+        conversationId = 'session_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem('wanlon_conversation_id', conversationId);
+    }
 
-                const avatarDiv = document.createElement('div');
-                avatarDiv.className = 'avatar';
+    // ---------- DOM ----------
+    const chatContainer = document.querySelector('.ai-chat-container');
+    const minimizeBtn = document.querySelector('.minimize-btn');
+    const chatMessages = document.querySelector('.chat-messages');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const saveBtn = document.querySelector('.save-chat-btn');
 
-                const avatarIcon = document.createElement('i');
-                avatarIcon.className = isUser ? 'fas fa-user' : 'fas fa-robot';
-                avatarDiv.appendChild(avatarIcon);
+    // ---------- 运行状态 ----------
+    let streaming = false;      // 是否正在请求/接收
+    let controller = null;      // 当前请求的 AbortController
 
-                const contentDiv = document.createElement('div');
-                contentDiv.className = 'content';
-                contentDiv.textContent = content;
-
-                messageDiv.appendChild(avatarDiv);
-                messageDiv.appendChild(contentDiv);
-                // ---------- 添加复制按钮 ----------
-                const copyBtn = document.createElement('button');
-                copyBtn.className = 'copy-btn';
-                copyBtn.innerHTML = '<i class="fas fa-copy"></i> 复制';
-                // 使用闭包捕获当前消息的文本内容
-                copyBtn.onclick = (function (text) {
-                    return function () {
-                        navigator.clipboard.writeText(text).then(() => {
-                            copyBtn.innerHTML = '<i class="fas fa-check"></i> 已复制';
-                            setTimeout(() => {
-                                copyBtn.innerHTML = '<i class="fas fa-copy"></i> 复制';
-                            }, 1500);
-                        }).catch(err => {
-                            console.error('复制失败:', err);
-                            copyBtn.innerHTML = '<i class="fas fa-times"></i> 失败';
-                            setTimeout(() => {
-                                copyBtn.innerHTML = '<i class="fas fa-copy"></i> 复制';
-                            }, 1500);
-                        });
-                    };
-                })(content);
-                messageDiv.appendChild(copyBtn);
-                // --------------------------------
-                chatMessages.appendChild(messageDiv);
-
-                // 滚动到底部
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-
-                return messageDiv;
-            }
-
-            // 显示AI正在输入的效果
-            function showTypingIndicator() {
-                const typingDiv = document.createElement('div');
-                typingDiv.className = 'typing-indicator';
-                typingDiv.id = 'typing-indicator';
-
-                for (let i = 0; i < 3; i++) {
-                    const dot = document.createElement('span');
-                    typingDiv.appendChild(dot);
-                }
-
-                chatMessages.appendChild(typingDiv);
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-            }
-
-            // 移除AI正在输入的效果
-            function removeTypingIndicator() {
-                const indicator = document.getElementById('typing-indicator');
-                if (indicator) {
-                    indicator.remove();
-                }
-            }
-
-            async function sendToAI(userMessage) {
-                const API_ENDPOINT = 'https://wanlon-ai-backend.onrender.com/chat';
-
-                const requestBody = {
-                    query: userMessage,
-                    conversation_id: conversationId  // 可以固定或随机生成
-                };
-
-                try {
-                    showTypingIndicator();
-
-                    const response = await fetch(API_ENDPOINT, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify(requestBody)
-                    });
-
-                    removeTypingIndicator();
-
-                    if (!response.ok) {
-                        throw new Error(`请求失败: ${response.status}`);
-                    }
-
-                    const data = await response.json();
-                    if (data.success) {
-                        // 显示回复
-                        addMessage(data.answer, false);
-                    } else {
-                        addMessage(aiReply || "模型没有返回有效内容。", false);
-                        // 处理错误
-                    }
-
-                } catch (error) {
-                    removeTypingIndicator();
-                    console.error('连接失败:', error);
-                    addMessage(`请求失败：${error.message}。请确认后端服务已启动（node server.js）`, false);
-                }
-            }
-
-            function saveChatHistory() {
-                const messages = document.querySelectorAll('.chat-messages .message');
-                if (messages.length === 0) {
-                    alert('暂无聊天记录可保存');
-                    return;
-                }
-                let text = 'Wanlon Empire AI Chat Log\n' + new Date().toLocaleString() + '\n\n';
-                messages.forEach(msg => {
-                    const isUser = msg.classList.contains('user');
-                    const role = isUser ? 'User' : 'Wanlon-Ciraduro';
-                    const content = msg.querySelector('.content').innerText;
-                    text += `[${role}]\n${content}\n\n`;
-                });
-                const blob = new Blob([text], { type: 'text/plain' });
-                const a = document.createElement('a');
-                const url = URL.createObjectURL(blob);
-                a.href = url;
-                a.download = `wanlon_chat_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.txt`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-            }
-
-            // 发送消息
-            function sendMessage() {
-                const message = userInput.value.trim();
-                if (!message) return;
-
-                // 添加用户消息
-                addMessage(message, true);
-
-                // 清空输入框
-                userInput.value = '';
-
-                // 发送到AI后端
-                sendToAI(message);
-            }
-
-            // 发送按钮点击事件
-            sendBtn.addEventListener('click', sendMessage);
-
-            // 输入框回车发送（Shift+Enter换行）
-            userInput.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                }
-            });
-
-            // 示例：点击"AI Agent"导航按钮跳转到聊天模块
-            const aiNavLink = document.querySelector('a[href="AIagent.html"]');
-            if (aiNavLink) {
-                aiNavLink.addEventListener('click', function (e) {
-                    // 如果是站内链接，防止跳转
-                    if (window.location.pathname.includes('index.html')) {
-                        e.preventDefault();
-                        document.getElementById('ai-agent').scrollIntoView({
-                            behavior: 'smooth'
-                        });
-                    }
-                });
-            }
-
-            // 示例：点击主按钮跳转到聊天模块
-            const aiHeroBtn = document.querySelector('.btn.ai-agent');
-            if (aiHeroBtn) {
-                aiHeroBtn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    document.getElementById('ai-agent').scrollIntoView({
-                        behavior: 'smooth'
-                    });
-                });
-            }
+    // ---------- 基础工具 ----------
+    const escapeHtml = function (s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
-    </script>
+    };
+
+    // Markdown -> 安全 HTML；库缺失时降级为纯文本，保证任何情况下都不白屏
+    function renderMarkdown(text) {
+        if (!text) return '';
+        if (window.marked && window.DOMPurify) {
+            try {
+                const html = window.marked.parse(text, { breaks: true, gfm: true });
+                return window.DOMPurify.sanitize(html);
+            } catch (e) {
+                console.warn('Markdown rendering failed, falling back to plain text:', e);
+            }
+        }
+        return '<p>' + escapeHtml(text).replace(/\n/g, '<br>') + '</p>';
+    }
+
+    // 代码高亮（只处理还没高亮过的块）
+    function highlightCode(root) {
+        if (!window.hljs || !root) return;
+        root.querySelectorAll('pre code').forEach(function (block) {
+            if (block.dataset.highlighted) return;
+            try {
+                window.hljs.highlightElement(block);
+                block.dataset.highlighted = '1';
+            } catch (e) { /* 高亮失败不影响正文 */ }
+        });
+    }
+
+    // 外链统一新窗口打开
+    function decorateLinks(root) {
+        root.querySelectorAll('a').forEach(function (a) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+        });
+    }
+
+    // 滚到底部
+    function scrollToBottom() {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // ---------- 消息渲染 ----------
+    function addMessage(content, isUser) {
+        isUser = !!isUser;
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'message ' + (isUser ? 'user' : 'bot');
+
+        const avatarDiv = document.createElement('div');
+        avatarDiv.className = 'avatar';
+        // 头像用图片：机器人用 Wanlon-logo.png，用户用 background1.jpg
+        const avatarImg = document.createElement('img');
+        avatarImg.src = isUser ? '../images/background1.jpg' : '../images/Wanlon-logo1.jpg';
+        avatarImg.alt = isUser ? 'User' : 'Wanlon-Ciraduro';
+        avatarDiv.appendChild(avatarImg);
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'content';
+        contentDiv.dataset.raw = content || '';
+        if (isUser) {
+            contentDiv.textContent = content;            // 用户输入永远按纯文本处理
+        } else {
+            contentDiv.innerHTML = renderMarkdown(content);
+            highlightCode(contentDiv);
+            decorateLinks(contentDiv);
+        }
+
+        messageDiv.appendChild(avatarDiv);
+        messageDiv.appendChild(contentDiv);
+
+        // 复制按钮：复制原始文本（不是渲染后的 HTML）
+        const copyBtn = document.createElement('button');
+        copyBtn.className = 'copy-btn';
+        copyBtn.innerHTML = '<i class="fas fa-copy"></i> Copy';
+        copyBtn.onclick = function () {
+            const text = contentDiv.dataset.raw || contentDiv.innerText;
+            navigator.clipboard.writeText(text).then(function () {
+                copyBtn.innerHTML = '<i class="fas fa-check"></i> Copied';
+                setTimeout(function () { copyBtn.innerHTML = '<i class="fas fa-copy"></i> Copy'; }, 1500);
+            }).catch(function (err) {
+                console.error('Copy failed:', err);
+                copyBtn.innerHTML = '<i class="fas fa-times"></i> Failed';
+                setTimeout(function () { copyBtn.innerHTML = '<i class="fas fa-copy"></i> Copy'; }, 1500);
+            });
+        };
+        messageDiv.appendChild(copyBtn);
+
+        chatMessages.appendChild(messageDiv);
+        scrollToBottom();
+        return { el: messageDiv, contentDiv: contentDiv };
+    }
+
+    // ---------- 等待中的三个点 ----------
+    function showTypingIndicator() {
+        const typingDiv = document.createElement('div');
+        typingDiv.className = 'typing-indicator';
+        typingDiv.id = 'typing-indicator';
+        for (let i = 0; i < 3; i++) typingDiv.appendChild(document.createElement('span'));
+        chatMessages.appendChild(typingDiv);
+        scrollToBottom();
+    }
+
+    function removeTypingIndicator() {
+        const indicator = document.getElementById('typing-indicator');
+        if (indicator) indicator.remove();
+    }
+
+    // ---------- 发送按钮状态 ----------
+    function renderSendButton() {
+        if (streaming) {
+            sendBtn.innerHTML = '<i class="fas fa-stop"></i>';
+            sendBtn.title = 'Stop generating';
+            sendBtn.classList.add('is-stopping');
+        } else {
+            sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+            sendBtn.title = 'Send';
+            sendBtn.classList.remove('is-stopping');
+        }
+    }
+
+    function setStreaming(value) {
+        streaming = value;
+        renderSendButton();
+    }
+
+    // ---------- 流式请求（SSE）----------
+    async function sendStreaming(userMessage) {
+        const resp = await fetch(STREAM_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: userMessage, conversation_id: conversationId }),
+            signal: controller.signal
+        });
+
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        if (!resp.body) throw new Error('This browser does not support streaming responses.');
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+        let answer = '';
+        let bubble = null;
+        let renderTimer = null;
+
+        // 节流渲染：每 80ms 最多重绘一次，避免逐字 innerHTML 造成卡顿
+        function scheduleRender() {
+            if (renderTimer) return;
+            renderTimer = setTimeout(function () {
+                renderTimer = null;
+                if (!bubble) return;
+                bubble.contentDiv.dataset.raw = answer;
+                bubble.contentDiv.innerHTML = renderMarkdown(answer) + '<span class="streaming-cursor"></span>';
+                scrollToBottom();
+            }, 80);
+        }
+
+        function ensureBubble() {
+            if (bubble) return;
+            removeTypingIndicator();
+            bubble = addMessage('', false);
+        }
+
+        function finalize() {
+            if (renderTimer) { clearTimeout(renderTimer); renderTimer = null; }
+            if (!answer) return;
+            ensureBubble();
+            bubble.contentDiv.dataset.raw = answer;
+            bubble.contentDiv.innerHTML = renderMarkdown(answer);
+            highlightCode(bubble.contentDiv);
+            decorateLinks(bubble.contentDiv);
+            scrollToBottom();
+        }
+
+        try {
+            while (true) {
+                const chunk = await reader.read();
+                if (chunk.done) break;
+                buffer += decoder.decode(chunk.value, { stream: true });
+
+                let sep;
+                while ((sep = buffer.indexOf('\n\n')) !== -1) {
+                    const frame = buffer.slice(0, sep);
+                    buffer = buffer.slice(sep + 2);
+                    const lines = frame.split('\n');
+                    for (let i = 0; i < lines.length; i++) {
+                        const line = lines[i];
+                        if (line.indexOf('data:') !== 0) continue;
+                        const payload = line.slice(5).trim();
+                        if (!payload || payload === '[DONE]') continue;
+                        let evt;
+                        try { evt = JSON.parse(payload); } catch (e) { continue; }
+
+                        if (evt.type === 'delta' && evt.text) {
+                            answer += evt.text;
+                            ensureBubble();
+                            scheduleRender();
+                        } else if (evt.type === 'done') {
+                            if (!answer && evt.answer) answer = evt.answer;
+                        } else if (evt.type === 'error') {
+                            throw new Error(evt.message || 'Server returned an error.');
+                        }
+                    }
+                }
+            }
+            finalize();
+        } catch (err) {
+            // 用户点了停止：保留已经收到的内容
+            if (err && err.name === 'AbortError') {
+                if (answer) {
+                    finalize();
+                    addMessage('(Generation stopped)', false);
+                } else {
+                    removeTypingIndicator();
+                    addMessage('(Stopped)', false);
+                }
+                return;
+            }
+            throw err;
+        }
+    }
+
+    // ---------- 统一入口 ----------
+    async function sendToAI(userMessage) {
+        controller = new AbortController();
+        setStreaming(true);
+        showTypingIndicator();
+        try {
+            await sendStreaming(userMessage);
+        } catch (err) {
+            removeTypingIndicator();
+            if (err && err.name === 'AbortError') return;
+            console.error('Connection failed:', err);
+            addMessage('Request failed: ' + (err && err.message ? err.message : err) +
+                '\n\nPlease check that the backend is reachable (' + API_BASE + '）', false);
+        } finally {
+            setStreaming(false);
+            controller = null;
+        }
+    }
+
+    // ---------- 输入框：自适应高度 ----------
+    // 浏览器支持 field-sizing 时，高度完全交给 CSS，JS 不插手（避免测量误差把盒子锁死）
+    const SUPPORTS_FIELD_SIZING = (function () {
+        try {
+            return !!(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'));
+        } catch (e) { return false; }
+    })();
+
+    function autoGrow() {
+        if (SUPPORTS_FIELD_SIZING) {
+            userInput.style.height = '';   // 清掉内联高度，让 CSS 生效
+            return;
+        }
+        // 老浏览器兜底：手动量高度，上限直接读 CSS 里的 max-height，避免两处数字不一致
+        const maxH = parseFloat(getComputedStyle(userInput).maxHeight) || 124;
+        userInput.style.height = '0px';
+        const needed = userInput.scrollHeight;
+        userInput.style.height = Math.min(needed, maxH) + 'px';
+    }
+
+    // ---------- 发送 ----------
+    // 发送后彻底回到初始态：清空、滚动复位、去掉内联高度、重新量高度
+    function resetInput() {
+        userInput.value = '';
+        userInput.scrollTop = 0;
+        userInput.style.height = '';
+        autoGrow();
+    }
+
+    function sendMessage() {
+        const message = userInput.value.trim();
+        if (!message || streaming) return;
+        addMessage(message, true);
+        resetInput();
+        sendToAI(message);
+    }
+
+    // 发送 / 停止：同一个按钮
+    sendBtn.addEventListener('click', function () {
+        if (streaming) {
+            if (controller) controller.abort();
+            return;
+        }
+        sendMessage();
+    });
+
+    // Enter 发送，Shift+Enter 换行，输入法组字中不发送
+    userInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+    userInput.addEventListener('input', autoGrow);
+
+    // ---------- 保存聊天记录（保持原有 txt 导出）----------
+    function saveChatHistory() {
+        const messages = document.querySelectorAll('.chat-messages .message');
+        if (messages.length === 0) {
+            alert('No chat history to save yet.');
+            return;
+        }
+        let text = 'Wanlon Empire AI Chat Log\n' + new Date().toLocaleString() + '\n\n';
+        messages.forEach(function (msg) {
+            const isUser = msg.classList.contains('user');
+            const role = isUser ? 'User' : 'Wanlon-Ciraduro';
+            const contentEl = msg.querySelector('.content');
+            const content = contentEl ? (contentEl.dataset.raw || contentEl.innerText) : '';
+            text += '[' + role + ']\n' + content + '\n\n';
+        });
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = 'wanlon_chat_' + new Date().toISOString().slice(0, 19).replace(/:/g, '-') + '.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+    if (saveBtn) saveBtn.addEventListener('click', saveChatHistory);
+
+    // ---------- 最小化 / 最大化 ----------
+    minimizeBtn.addEventListener('click', function () {
+        chatContainer.classList.toggle('minimized');
+        const icon = this.querySelector('i');
+        if (chatContainer.classList.contains('minimized')) {
+            icon.className = 'fas fa-window-maximize';
+            this.title = 'Maximize';
+        } else {
+            icon.className = 'fas fa-window-minimize';
+            this.title = 'Minimize';
+        }
+    });
+
+    renderSendButton();
+    autoGrow();
+
+    // 欢迎语作为聊天记录里的第一条消息（走 addMessage，带头像、复制按钮、Markdown 渲染）
+    addMessage("Hello, I am Wanlon-Ciraduro, the royal AI agent of the Wanlon Empire.\nWhat's your name? How can I help you?", false);
+});
+</script>
 </body>
 
 </html>
