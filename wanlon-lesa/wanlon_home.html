@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>Wanlon-Lesa</title>
+  <!-- 引入Google在线哥特体（全用户兼容） -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css?v=30">
+<style>
+
+    .btn.contact {
+      background: rgba(0, 0, 0, 0.8);
+      color: #fff;
+    }
+
+    .btn.files,
+    .btn.ai-agent {
+      background: rgba(255, 255, 255, 0.6);
+      color: #000;
+    }
+
+    .btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+    }
+
+    /* About板块：核心样式 */
+    .about {
+      max-width: 1200px;
+      padding: 30px 20px;
+    }
+
+    .about h2 {
+      font-size: 28px;
+      margin-bottom: 20px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    /* 图文容器：适配电脑/手机布局 */
+    .about-content {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* 文字容器：自适应宽度 */
+    .about-text {
+      flex: 1;
+      min-width: 280px;
+      font-size: 18px;
+      padding-left: 135px;
+    }
+
+    .about-text p {
+      margin-bottom: 8px;
+    }
+
+    /* 图片框容器：包裹同板块的两个滑动框，统一控制 */
+    .slide-box-group {
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* 核心：滑动图片框样式 - 强制统一高度+宽度，保留液态玻璃风格 */
+    .slide-box {
+      position: relative;
+      width: 220px;
+      /* 固定宽度 */
+      height: 300px;
+      /* 强制统一高度！所有图片框都一样高，可自行修改 */
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      filter: blur(0.5px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+      /* 隐藏超出图片，滑动核心 */
+      flex-shrink: 0;
+      /* 不被挤压，保持宽度 */
+    }
+
+    /* 图片滚动容器：横向排列，滑动核心 */
+    .slide-inner {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.3s ease-in-out;
+      /* 滑动更丝滑 */
+    }
+
+    /* 单张图片容器：占满滑动框 */
+    .slide-item {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 滑动切换箭头：液态玻璃风格，悬浮高亮 */
+    .slide-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(6px);
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      color: #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      transition: all 0.2s ease;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+      /* 防止箭头被选中 */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .slide-btn:hover {
+      background: rgba(255, 255, 255, 1);
+      color: #000;
+    }
+
+    /* 左右箭头位置 */
+    .slide-prev {
+      left: 10px;
+    }
+
+    .slide-next {
+      right: 10px;
+    }
+
+    /* 清除按钮默认样式，避免点击异常 */
+    .slide-btn:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(100, 100, 100, 0.3);
+    }
+
+    /* 响应式：手机端（768px以下）专属样式 */
+    @media (max-width: 768px) {
+      /* 手机端滑动框缩小，保持统一高度 */
+      .slide-box {
+        width: 160px;
+        height: 220px;
+        /* 手机端也统一高度，和电脑端比例一致 */
+      }
+
+      .slide-btn {
+        width: 30px;
+        height: 30px;
+        font-size: 14px;
+      }
+
+      .slide-box-group {
+        gap: 10px;
+      }
+
+      .about-content {
+        gap: 15px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="glass">
+    <nav>
+      <div class="logo">
+        Wanlon-lesa
+        <img src="../images/Wanlon-logo.png" alt="Wanlon-lesa nav logo" class="Wanlon-logo">
+      </div>
+      <ul>
+        <li><a href="wanlon_home.html">Home</a></li>
+        <li><a href="about.html">About</a></li>
+        <li><a href="Files.html">Files</a></li>
+        <li><a href="AIagent.html">AI Agent</a></li>
+        <li><a href="wanlon_network.html">Word Cloud</a></li>
+        <li><a href="contact.html">Contact</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <section class="hero glass">
+    <h1>Wanlon-Lesa</h1>
+    <p>Build the Babel Tower of the world!!!</p>
+    <div class="buttons">
+      <a class="btn contact" href="contact.html">Contact Us</a>
+      <a class="btn files" href="Files.html">Files Access</a>
+      <a class="btn ai-agent" href="AIagent.html">Our AI Agent</a>
+    </div>
+  </section>
+
+  <!-- 第一个About板块：Wanlon-Ciraduro → 组1：slide1+slide2 → 手机端联动 -->
+  <section id="about1" class="about glass">
+    <h2>Wanlon-Ciraduro: Our AI Agent</h2>
+    <div class="about-content">
+      <div class="about-text">
+        <p>I am Wanlon-Ciraduro, a wanlon-lesa speaker.</p>
+        <p>I am the royal bot of the Wanlon Empire.</p>
+        <p>I can write poems and articles for you!!!</p>
+        <p>Can I do you a favor?</p>
+      </div>
+      <!-- 图片框组1：标记group="1" -->
+      <div class="slide-box-group" group="1">
+        <!-- 滑动框1：group1  -->
+        <div class="slide-box" id="slide1" group="1">
+          <div class="slide-inner" id="slideInner1">
+            <div class="slide-item"><img src="../images/Wanlon-logo1.jpg" alt="Wanlon-Ciraduro-1"></div>
+            <div class="slide-item"><img src="../images/Wanlon-logo2.jpg" alt="Wanlon-Ciraduro-2"></div>
+            <div class="slide-item"><img src="../images/Wanlon-logo3.png" alt="Wanlon-Ciraduro-3"></div>
+          </div>
+          <button class="slide-btn slide-prev" onclick="changeSlide('slide1', -1)">&lt;</button>
+          <button class="slide-btn slide-next" onclick="changeSlide('slide1', 1)">&gt;</button>
+        </div>
+        <!-- 滑动框2：group1  -->
+        <div class="slide-box" id="slide2" group="1">
+          <div class="slide-inner" id="slideInner2">
+            <div class="slide-item"><img src="../images/Wanlon-logo4.jpg" alt="Wanlon-Ciraduro-4"></div>
+            <div class="slide-item"><img src="../images/Wanlon-logo5.jpg" alt="Wanlon-Ciraduro-5"></div>
+            <div class="slide-item"><img src="../images/Wanlon-logo6.png" alt="Wanlon-Ciraduro-6"></div>
+          </div>
+          <button class="slide-btn slide-prev" onclick="changeSlide('slide2', -1)">&lt;</button>
+          <button class="slide-btn slide-next" onclick="changeSlide('slide2', 1)">&gt;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 第二个About板块：Wanlon-Lauch'rft → 组2：slide3+slide4 → 手机端联动 -->
+  <section id="about2" class="about glass">
+    <h2>Wanlon-Lauch'rft: The Dictionary of Wanlon-Lesa</h2>
+    <div class="about-content">
+      <div class="about-text">
+        <p>This is the ever first Wanlon-Lesa Forhigour.</p>
+        <p>We love to learn Wanlon-Lesa from it.</p>
+        <p>You can gain your vocabularies here.</p>
+        <p>So, please enjoy yourself!</p>
+      </div>
+      <!-- 图片框组2：标记group="2"，手机端联动 -->
+      <div class="slide-box-group" group="2">
+        <!-- 滑动框3：group2 → 电脑独立/手机联动 -->
+        <div class="slide-box" id="slide3" group="2">
+          <div class="slide-inner" id="slideInner3">
+            <div class="slide-item"><img src="../images/Wanlon-book.png" alt="Forhigour-1"></div>
+            <div class="slide-item"><img src="../images/Wanlon-book2.png" alt="Forhigour-2"></div>
+            <div class="slide-item"><img src="../images/Wanlon-book3.png" alt="Forhigour-3"></div>
+          </div>
+          <button class="slide-btn slide-prev" onclick="changeSlide('slide3', -1)">&lt;</button>
+          <button class="slide-btn slide-next" onclick="changeSlide('slide3', 1)">&gt;</button>
+        </div>
+        <!-- 滑动框4：group2 → 电脑独立/手机联动（修复按钮绑定！） -->
+        <div class="slide-box" id="slide4" group="2">
+          <div class="slide-inner" id="slideInner4">
+            <div class="slide-item"><img src="../images/Wanlon-book4.png" alt="Forhigour-4"></div>
+            <div class="slide-item"><img src="../images/Wanlon-book5.png" alt="Forhigour-5"></div>
+            <div class="slide-item"><img src="../images/Wanlon-book6.png" alt="Forhigour-6"></div>
+            <div class="slide-item"><img src="../images/Wanlon-book7.png" alt="Forhigour-7"></div>
+          </div>
+          <!-- 修复：把slide3改成slide4，绑定自己的ID -->
+          <button class="slide-btn slide-prev" onclick="changeSlide('slide4', -1)">&lt;</button>
+          <button class="slide-btn slide-next" onclick="changeSlide('slide4', 1)">&gt;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 核心JS：解决滑动失效+统一高度+电脑独立/手机联动 -->
+  <script>
+    // 初始化所有滑动框的索引，存储为对象，更易维护
+    const slideIndexes = {
+      slide1: 0,
+      slide2: 0,
+      slide3: 0,
+      slide4: 0
+    };
+
+    // 检测是否为手机端（768px以下）
+    function isMobile() {
+      return window.innerWidth <= 768;
+    }
+
+    // 核心滑动函数：id=滑动框ID，step=1(下一张)/-1(上一张)
+    function changeSlide(boxId, step) {
+      // 获取当前滑动框、内层容器、图片项
+      const box = document.getElementById(boxId);
+      const inner = document.getElementById(`slideInner${boxId.slice(-1)}`);
+      const items = inner.querySelectorAll('.slide-item');
+      if (!box || !inner || items.length === 0) return; // 防错
+
+      // 获取当前组、当前索引
+      const group = box.getAttribute('group');
+      let currentIndex = slideIndexes[boxId];
+      // 计算新索引（循环切换）
+      currentIndex = (currentIndex + step + items.length) % items.length;
+      slideIndexes[boxId] = currentIndex;
+      // 执行滑动
+      inner.style.transform = `translateX(-${currentIndex * 100}%)`;
+    }
+    // 鼠标拖拽滑动：适配所有滑动框，电脑独立/手机联动
+    document.querySelectorAll('.slide-box').forEach(box => {
+      let startX = 0, moveX = 0;
+      const boxId = box.id;
+      const group = box.getAttribute('group');
+      // 鼠标按下/触摸开始（兼容手机触摸）
+      box.addEventListener('mousedown', startDrag);
+      box.addEventListener('touchstart', (e) => {
+        e.preventDefault(); // 阻止浏览器默认滚动
+        startDrag(e.touches[0]);
+      });
+      // 鼠标移动/触摸移动
+      document.addEventListener('mousemove', moveDrag);
+      document.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        moveDrag(e.touches[0]);
+      });
+      // 鼠标松开/触摸结束
+      document.addEventListener('mouseup', endDrag);
+      document.addEventListener('touchend', (e) => {
+        endDrag(e.changedTouches[0]);
+      });
+      // 鼠标离开
+      box.addEventListener('mouseleave', endDrag);
+
+      // 开始拖拽：记录初始位置
+      function startDrag(e) {
+        startX = e.clientX;
+        box.style.cursor = 'grabbing';
+        moveX = 0;
+      }
+      // 拖拽中：计算移动距离
+      function moveDrag(e) {
+        if (startX === 0) return;
+        moveX = e.clientX - startX;
+      }
+      // 结束拖拽：判断是否切换图片（拖拽距离>50px触发）
+      function endDrag() {
+        box.style.cursor = 'grab';
+        if (Math.abs(moveX) > 50) {
+          // 左拖=下一张(1)，右拖=上一张(-1)
+          const step = moveX < 0 ? 1 : -1;
+          changeSlide(boxId, step);
+        }
+        startX = 0;
+        moveX = 0;
+      }
+    });
+
+    // 初始化鼠标样式
+    document.querySelectorAll('.slide-box').forEach(box => {
+      box.style.cursor = 'grab';
+    });
+
+    // 窗口大小变化时，重置索引（防止布局错乱）
+    window.addEventListener('resize', () => {
+      Object.keys(slideIndexes).forEach(boxId => {
+        const inner = document.getElementById(`slideInner${boxId.slice(-1)}`);
+        if (inner) inner.style.transform = `translateX(0)`;
+        slideIndexes[boxId] = 0;
+      });
+    });
+  </script>
+
+</body>
+
+</html>
