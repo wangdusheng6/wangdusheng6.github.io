@@ -5,126 +5,10 @@
   <title>Wanlon-Lesa</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700&display=swap">
   <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      user-select: none;
-    }
-    img {
-      width: 100%;
-      height: 100%;
-      display: block;
-      object-fit: cover;
-      border: 0;
-    }
+  <link rel="stylesheet" href="style.css?v=30">
+<style>
 
-    body {
-      font-family: "Gothic A1", "Eagle Lake", Century Gothic, Arial, sans-serif;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #f5f5f5 0%, #e0e0e0 50%, #333 50%, #111 100%);
-      background-attachment: fixed;
-      color: #000;
-      padding-bottom: 50px;
-      padding: 0 10px;
-    }
-
-    .glass {
-      background: rgba(255, 255, 255, 0.25);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.4);
-      border-radius: 16px;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-      margin: 0 auto 40px;
-    }
-
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 999;
-      padding: 10px 16px;
-      width: 100%;
-      max-width: 1200px;
-    }
-    nav {
-      width: 100%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .logo {
-      font-weight: bold;
-      font-size: 24px;
-      color: #000;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .Wanlon-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      filter: blur(0.8px);
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-      object-fit: cover;
-    }
-
-    ul {
-      list-style: none;
-      display: flex;
-      gap: 16px;
-      margin-top: 10px;
-    }
-    a {
-      color: #000;
-      text-decoration: none;
-      font-size: 16px;
-      transition: all 0.3s ease;
-      padding: 6px 10px;
-      border-radius: 8px;
-    }
-    a:hover {
-      background: rgba(0, 0, 0, 0.1);
-      backdrop-filter: blur(4px);
-    }
-
-    .hero {
-      max-width: 1200px;
-      padding: 30px 20px;
-      text-align: center;
-    }
-    .hero h1 {
-      margin: 0 0 16px;
-      font-size: 36px;
-      font-weight: bold;
-    }
-    .hero p {
-      margin: 0 0 24px;
-      font-size: 18px;
-      color: #333;
-      line-height: 1.6;
-    }
-
-    .buttons {
-      display: flex;
-      justify-content: center;
-      gap: 15px;
-      flex-wrap: wrap;
-    }
-    .btn {
-      display: inline-block;
-      padding: 10px 20px;
-      border-radius: 12px;
-      text-decoration: none;
-      font-weight: bold;
-      font-size: 16px;
-      transition: all 0.3s ease;
-      border: 1px solid rgba(255, 255, 255, 0.6);
-    }
+    /* 抵消 body 左右内边距，让导航栏铺满整行 */
     .btn.contact {
       background: rgba(0, 0, 0, 0.8);
       color: #fff;
@@ -197,6 +81,18 @@
       box-shadow: 0 4px 16px rgba(0,0,0,0.1);
       overflow: hidden;
     }
+
+    /* 图片与其下方链接作为一列 */
+    .pic-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pic-link {
+      text-align: center;
+    }
   </style>
 </head>
 
@@ -205,10 +101,10 @@
     <nav>
       <div class="logo">
         Wanlon-lesa
-        <img src="/images/Wanlon-logo.png" alt="Wanlon-lesa nav logo" class="Wanlon-logo">
+        <img src="../images/Wanlon-logo.png" alt="Wanlon-lesa nav logo" class="Wanlon-logo">
       </div>
       <ul>
-        <li><a href="index.html">Home</a></li>
+        <li><a href="wanlon_home.html">Home</a></li>
         <li><a href="about.html">About</a></li>
         <li><a href="Files.html">Files</a></li>
         <li><a href="AIagent.html">AI Agent</a></li>
@@ -246,28 +142,16 @@
         <p>WeChat: wds051018</p>
         <p>QQ: 2073976595</p>
       </div>
-      <div class="about-pic">
-        <img src="/images/Wanlon-logo1.jpg" alt="Wanlon-Ciraduro-1">
+      <div class="pic-col">
+        <div class="about-pic">
+          <img src="../images/Wanlon-logo1.jpg" alt="Wanlon-Ciraduro-1">
+        </div>
+        <div class="pic-link"><a href="../du.html">His Home Page</a></div>
       </div>
-      <div><a href="/du.html">His Home Page</a></div>
     </div>
   </section>
 
-  <!-- SôSôCat 板块：文字左，图片右 -->
-  <section class="hero glass text-left">
-    <h1>SôSôCat</h1>
-    <div class="contact-flex">
-      <div class="contact-text">
-        <p>From Tianjin, China</p>
-        <p>Email: 24264237@life.hkbu.edu.hk</p>
-      </div>
-      <div class="about-pic">
-        <img src="/images/Wanlon-logo4.jpg" alt="Wanlon-Ciraduro-4">
-      </div>
-      <div><a href="/kebiao.html">Smart Timetable</a></div>
-      <div><a href="/so.html">Her Home Page</a></div>
-    </div>
-  </section>
+
 </body>
 </html>
 
