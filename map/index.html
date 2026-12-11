@@ -77,124 +77,266 @@
             changePassword
         } from './db.js';
 
-        async function startup() {
-            await openDB();
+        // ---------- 通用工具 ----------
+        const $ = (id) => document.getElementById(id);
+        const getQueryParam = (name) => new URLSearchParams(location.search).get(name);
+        // 用 textContent 写入消息，避免把用户输入当 HTML 解析
+        function setMsg(el, text, isSuccess) {
+            if (!el) return;
+            el.textContent = text || '';
+            el.classList.toggle('success', !!isSuccess);
+        }
+        // 只在同源范围内跳转，防止开放重定向
+        function safeRedirect(paramName) {
+            const raw = new URLSearchParams(location.search).get(paramName);
+            if (!raw) return null;
+            try {
+                const target = new URL(raw, location.href);
+                if (target.origin !== location.origin) return null;
+                return target.href;
+            } catch (e) { return null; }
+        }
+        function gotoTarget() {
+            const redirect = safeRedirect('redirect');
+            if (redirect) { location.href = redirect; return true; }
+            return false;
+        }
+        function showLoginPanel() {
+            // 直接渲染登录面板，而不是依赖 location.reload()
+            const panel = $('login-panel');
+            if (!panel) { location.href = 'index.html'; return; }
+            panel.innerHTML = `
+                <h2 style="font-weight: bold; font-family: '华文楷体','STKaiti','KaiTi',cursive; font-size: 36px;">世界地图</h2>
+                <h2 style="font-family: '方正舒体','FZShuTi','STFangsong',serif;">登录</h2>
+                <input type="text" id="login-username" placeholder="用户名">
+                <input type="password" id="login-pwd" placeholder="密码">
+                <button id="do-login">登录</button>
+                <button class="switch-btn" id="to-register">注册新账号</button>
+                <button class="switch-btn" id="to-change-pwd">修改密码</button>
+                <button class="switch-btn" id="to-forgot">找回密码</button>
+                <div id="login-msg" class="error-msg"></div>`;
+            bindLogin();
+        }
 
-            // 登录
-            document.getElementById('do-login').onclick = async () => {
-                const username = document.getElementById('login-username').value.trim();
-                const pwd = document.getElementById('login-pwd').value;
-                const msgDiv = document.getElementById('login-msg');
+        function bindLogin() {
+            $('do-login').onclick = async () => {
+                const username = $('login-username').value.trim();
+                const pwd = $('login-pwd').value;
+                const msgDiv = $('login-msg');
+                const btn = $('do-login');
 
                 if (!username || !pwd) {
-                    msgDiv.innerText = '请填写用户名和密码';
+                    setMsg(msgDiv, '请填写用户名和密码');
                     return;
                 }
 
-                msgDiv.innerText = '登录中...';
+                // 防止重复点击导致多次登录请求
+                btn.disabled = true;
+                setMsg(msgDiv, '登录中...');
 
                 try {
                     const user = await loginByUsername(username, pwd);
+                    if (!user || !user.accountId) throw new Error('登录返回数据异常，请重试');
                     localStorage.setItem('currentUser', JSON.stringify({
                         accountId: user.accountId,
                         username: user.username
                     }));
-                    window.location.href = `home.html?accountId=${user.accountId}&username=${encodeURIComponent(user.username)}`;
+                    // text.html 用这个键判断登录态，保持一致
+                    localStorage.setItem('currentAccountId', user.accountId);
+                    setMsg(msgDiv, '登录成功，正在进入…', true);
+                    // 若从 text.html 等页面跳转而来，登录成功后回到原页面
+                    if (gotoTarget()) return;
+                    window.location.href = `home.html?accountId=${encodeURIComponent(user.accountId)}&username=${encodeURIComponent(user.username || '')}`;
                 } catch (e) {
-                    msgDiv.innerText = e.message;
+                    setMsg(msgDiv, e.message || '登录失败');
+                    btn.disabled = false;
+                    // 保留输入的用户名，只清空密码，便于重试
+                    const pwdEl = $('login-pwd');
+                    if (pwdEl) { pwdEl.value = ''; pwdEl.focus(); }
                 }
             };
 
-            document.getElementById('to-register').onclick = () => showRegister();
-            document.getElementById('to-forgot').onclick = () => showForgot();
-            document.getElementById('to-change-pwd').onclick = () => showChangePwd();
+            // 回车直接登录
+            ['login-username', 'login-pwd'].forEach(id => {
+                const el = $(id);
+                if (!el) return;
+                el.onkeydown = (e) => { if (e.key === 'Enter') $('do-login').click(); };
+            });
+
+            $('to-register').onclick = () => showRegister();
+            $('to-forgot').onclick = () => showForgot();
+            $('to-change-pwd').onclick = () => showChangePwd();
+        }
+
+        async function startup() {
+            // 1) 先处理已登录 + 回跳：这一步不依赖数据库，应最先执行，
+            //    否则从 text.html 跳回来会先闪一下登录框再跳走。
+            let storedUser = null;
+            try {
+                storedUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+            } catch (e) {
+                // localStorage 里是坏数据，清掉避免每次进来都报错
+                localStorage.removeItem('currentUser');
+                localStorage.removeItem('currentAccountId');
+            }
+
+            const redirect = safeRedirect('redirect');
+            if (redirect && storedUser && storedUser.accountId) {
+                location.href = redirect;
+                return;
+            }
+
+            // 2) 再初始化数据库
+            try {
+                await openDB();
+            } catch (e) {
+                const msg = $('login-msg');
+                setMsg(msg, '数据库初始化失败：' + (e.message || e) + '（请关闭其他标签页后刷新）');
+                console.error(e);
+            }
+
+            // 3) 已登录但没有 redirect：显示「继续使用」入口，而不是静默什么都不做
+            bindLogin();
+
+            if (storedUser && storedUser.accountId) {
+                const msg = $('login-msg');
+                if (msg) {
+                    msg.innerHTML = '';
+                    const tip = document.createElement('div');
+                    tip.className = 'success';
+                    tip.style.marginBottom = '8px';
+                    tip.textContent = '当前已登录：' + (storedUser.username || storedUser.accountId);
+                    msg.appendChild(tip);
+                    const cont = document.createElement('button');
+                    cont.className = 'switch-btn';
+                    cont.textContent = '继续进入';
+                    cont.onclick = () => {
+                        location.href = `home.html?accountId=${encodeURIComponent(storedUser.accountId)}&username=${encodeURIComponent(storedUser.username || '')}`;
+                    };
+                    msg.appendChild(cont);
+                    const out = document.createElement('button');
+                    out.className = 'switch-btn';
+                    out.textContent = '切换账号';
+                    out.onclick = () => {
+                        localStorage.removeItem('currentUser');
+                        localStorage.removeItem('currentAccountId');
+                        showLoginPanel();
+                    };
+                    msg.appendChild(out);
+                }
+            }
         }
 
         function showRegister() {
-            const panel = document.getElementById('login-panel');
+            const panel = $('login-panel');
             panel.innerHTML = `<h2>注册新账号</h2>
             <input id="reg-name" placeholder="昵称">
-            <input id="reg-pwd" type="password" placeholder="密码">
+            <input id="reg-pwd" type="password" placeholder="密码（至少4位）">
             <input id="reg-wechat" placeholder="微信号">
             <button id="do-reg">注册</button>
             <button class="switch-btn" id="back-login">返回登录</button>
             <div id="reg-msg" class="error-msg"></div>`;
 
-            document.getElementById('do-reg').onclick = async () => {
-                const name = document.getElementById('reg-name').value;
-                const pwd = document.getElementById('reg-pwd').value;
-                const wechat = document.getElementById('reg-wechat').value;
+            $('do-reg').onclick = async () => {
+                const name = $('reg-name').value.trim();
+                const pwd = $('reg-pwd').value;
+                const wechat = $('reg-wechat').value.trim();
+                const msgDiv = $('reg-msg');
+
+                if (!name || !pwd || !wechat) { setMsg(msgDiv, '请填写完整信息'); return; }
+                if (pwd.length < 4) { setMsg(msgDiv, '密码长度至少4位'); return; }
+
+                const btn = $('do-reg');
+                btn.disabled = true;
                 try {
                     const res = await registerUser(name, pwd, wechat);
-                    alert(`注册成功！账号ID: ${res.accountId}\n请牢记账号ID`);
-                    window.location.href = 'index.html';
+                    setMsg(msgDiv, `注册成功！账号ID: ${res.accountId}`, true);
+                    // 不再整页跳转导致提示一闪而过，而是停留展示账号 ID
+                    const back = document.createElement('button');
+                    back.className = 'switch-btn';
+                    back.textContent = '去登录';
+                    back.onclick = () => showLoginPanel();
+                    msgDiv.after(back);
                 } catch (e) {
-                    document.getElementById('reg-msg').innerText = e.message;
+                    setMsg(msgDiv, e.message || '注册失败');
+                    btn.disabled = false;
                 }
             };
-            document.getElementById('back-login').onclick = () => window.location.href = 'index.html';
+            $('back-login').onclick = () => showLoginPanel();
         }
 
         function showForgot() {
-            const panel = document.getElementById('login-panel');
+            const panel = $('login-panel');
             panel.innerHTML = `<h2>找回密码</h2>
             <input id="forgot-wechat" placeholder="绑定微信号">
             <button id="do-recover">获取密码</button>
             <button class="switch-btn" id="back-login2">返回登录</button>
             <div id="recover-msg" class="error-msg"></div>`;
 
-            document.getElementById('do-recover').onclick = async () => {
-                const wechat = document.getElementById('forgot-wechat').value;
+            $('do-recover').onclick = async () => {
+                const wechat = $('forgot-wechat').value.trim();
+                const msgDiv = $('recover-msg');
+                if (!wechat) { setMsg(msgDiv, '请输入微信号'); return; }
                 try {
                     const pwd = await recoverPassword(wechat);
-                    document.getElementById('recover-msg').innerHTML = `<span class="success">您的密码: ${pwd}</span>`;
+                    // 用 textContent 输出，避免密码中的特殊字符被当作 HTML
+                    msgDiv.textContent = '您的密码: ' + pwd;
+                    msgDiv.classList.add('success');
                 } catch (e) {
-                    document.getElementById('recover-msg').innerText = e.message;
+                    setMsg(msgDiv, e.message || '找回失败');
                 }
             };
-            document.getElementById('back-login2').onclick = () => window.location.href = 'index.html';
+            $('back-login2').onclick = () => showLoginPanel();
         }
 
         // 修改密码功能
         function showChangePwd() {
-            const panel = document.getElementById('login-panel');
+            // 支持从其它页面带 accountId 跳转过来时自动填入
+            const presetAccountId = getQueryParam('accountId') || (function () {
+                try {
+                    const u = JSON.parse(localStorage.getItem('currentUser') || 'null');
+                    return (u && u.accountId) || '';
+                } catch (e) { return ''; }
+            })();
+
+            const panel = $('login-panel');
             panel.innerHTML = `<h2>修改密码</h2>
-            <input id="change-account-id" placeholder="账号ID">
+            <input id="change-account-id" placeholder="账号ID" value="${presetAccountId.replace(/"/g, '&quot;')}">
             <input id="change-old-pwd" type="password" placeholder="原密码">
-            <input id="change-new-pwd" type="password" placeholder="新密码">
+            <input id="change-new-pwd" type="password" placeholder="新密码（至少4位）">
             <button id="do-change">确认修改</button>
             <button class="switch-btn" id="back-login3">返回登录</button>
             <div id="change-msg" class="error-msg"></div>`;
 
-            document.getElementById('do-change').onclick = async () => {
-                const accountId = document.getElementById('change-account-id').value.trim();
-                const oldPwd = document.getElementById('change-old-pwd').value;
-                const newPwd = document.getElementById('change-new-pwd').value;
+            $('do-change').onclick = async () => {
+                const accountId = $('change-account-id').value.trim();
+                const oldPwd = $('change-old-pwd').value;
+                const newPwd = $('change-new-pwd').value;
+                const msgDiv = $('change-msg');
 
-                if (!accountId || !oldPwd || !newPwd) {
-                    document.getElementById('change-msg').innerText = '请填写完整信息';
-                    return;
-                }
+                if (!accountId || !oldPwd || !newPwd) { setMsg(msgDiv, '请填写完整信息'); return; }
+                if (newPwd.length < 4) { setMsg(msgDiv, '新密码长度至少4位'); return; }
+                if (oldPwd === newPwd) { setMsg(msgDiv, '新密码不能与原密码相同'); return; }
 
-                if (newPwd.length < 4) {
-                    document.getElementById('change-msg').innerText = '新密码长度至少4位';
-                    return;
-                }
-
+                const btn = $('do-change');
+                btn.disabled = true;
                 try {
                     await changePassword(accountId, oldPwd, newPwd);
-                    document.getElementById('change-msg').innerHTML = '<span class="success">修改成功，请重新登录</span>';
-                    setTimeout(() => {
-                        window.location.href = 'index.html';
-                    }, 1500);
+                    setMsg(msgDiv, '修改成功，请重新登录', true);
+                    // 清掉可能残留的登录态，避免用旧密码的会话继续使用
+                    localStorage.removeItem('currentUser');
+                    localStorage.removeItem('currentAccountId');
+                    setTimeout(() => showLoginPanel(), 1500);
                 } catch (e) {
-                    document.getElementById('change-msg').innerText = e.message;
+                    setMsg(msgDiv, e.message || '修改失败');
+                    btn.disabled = false;
                 }
             };
-            document.getElementById('back-login3').onclick = () => window.location.href = 'index.html';
+            $('back-login3').onclick = () => showLoginPanel();
         }
 
         startup();
+    </script>
     </script>
 
 </body>

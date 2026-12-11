@@ -312,16 +312,32 @@
         let currentUser = null;
         let archives = [];
 
-        // 从URL获取用户信息
+        // 从URL获取用户信息（URL 没有时回落到已登录的 localStorage）
         const urlParams = new URLSearchParams(window.location.search);
-        const accountId = urlParams.get('accountId');
-        const username = urlParams.get('username');
+        let accountId = urlParams.get('accountId');
+        let username = urlParams.get('username');
+        if (!accountId) {
+            try {
+                const u = JSON.parse(localStorage.getItem('currentUser') || 'null');
+                if (u && u.accountId) {
+                    accountId = u.accountId;
+                    username = u.username || '';
+                }
+            } catch (e) { /* ignore */ }
+        }
 
         async function startup() {
             if (!accountId) {
                 // 没有用户，跳转到登录
                 window.location.href = 'index.html';
                 return;
+            }
+
+            // 把回落的 accountId 补进地址栏，保证刷新后仍然可用
+            if (!urlParams.get('accountId')) {
+                try {
+                    window.history.replaceState(null, '', `home.html?accountId=${encodeURIComponent(accountId)}${username ? '&username=' + encodeURIComponent(username) : ''}`);
+                } catch (e) { /* ignore */ }
             }
 
             await openDB();
@@ -367,12 +383,15 @@
 
             // 绑定事件
             document.getElementById('logout-home').onclick = () => {
+                // 三个键都要清，否则 text.html 等页面会认为仍然登录
                 localStorage.removeItem('currentUser');
+                localStorage.removeItem('currentAccountId');
                 window.location.href = 'index.html';
             };
 
+            // 带上 accountId，登录页会自动填入修改密码表单
             document.getElementById('change-pwd-home').onclick = () => {
-                window.location.href = `index.html?accountId=${accountId}&username=${username || user.username}`;
+                window.location.href = `index.html?accountId=${encodeURIComponent(accountId)}`;
             };
 
             document.getElementById('btn-create-archive').onclick = createNewArchive;

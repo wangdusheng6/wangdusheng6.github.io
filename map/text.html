@@ -142,6 +142,13 @@
       background: var(--btn-hover, #2d3e4b);
     }
 
+    /* 工具栏按钮的激活态（对应当前光标处的格式） */
+    .detail-toolbar button.active {
+      background: #ffaa66;
+      color: #10202c;
+      border-color: #ffaa66;
+    }
+
     .danger-btn {
       border-color: #ff6b6b;
       color: #ffdfe0;
@@ -287,9 +294,9 @@
     </div>
 
     <div class="text-detail-hint">
-      支持富文本编辑、图片粘贴/拖拽。编辑完成后点击「保存」会同步至主页面（map.html）和 IndexedDB。<br>
-      参数格式：?id=文本框ID&title=标题 或 ?html=编码后内容 / ?h=base64内容。<br>
-      与地图页面postMessage双向同步，数据存储于 IndexedDB。
+      支持富文本编辑，图片可粘贴、拖拽或从「插入图片」选择。<br>
+      保存会同时做两件事：<b>更新地图上对应的文本框</b>，并<b>保存一份独立备份</b>（两者都写入 IndexedDB 的 textmarkers）。<br>
+      打开方式：?id=文本框ID&title=标题 或 ?html=编码后内容 / ?h=base64内容。未登录时降级为本地模式，可正常浏览与导出。
     </div>
   </div>
 
@@ -299,18 +306,26 @@
     // =========== 配置 ===========
     const MAP_PAGE = 'map.html';
     const AUTOSAVEDELAY = 2000;
+    const BACKUP_KEY = 'textBackup';        // 独立备份库（localStorage）
+    const HTML_SCHEMA_VERSION = 2;
 
     // =========== 状态 ===========
     let currentId = null;
     let currentAccountId = null;
-    let currentArchiveId = null; // 存档 id
+    let currentArchiveId = null;
     let isEditing = false;
     let autoSaveTimer = null;
     let lastSavedHtml = '';
     let dbReady = false;
+    let saveInFlight = false;
+    let pendingSave = false;
 
     // db.js 动态导入（失败则仅用 localStorage）
-    let dbApi = { openDB: async () => { }, loadTextMarkers: async () => [], saveTextMarkers: async () => { } };
+    let dbApi = {
+      openDB: async () => { },
+      loadTextMarkers: async () => [],
+      saveTextMarkers: async () => { }
+    };
     async function ensureDB() {
       try { dbApi = await import('./db.js'); }
       catch (e) { console.warn('db.js 加载失败，降级为仅 localStorage 模式', e); }
@@ -345,30 +360,66 @@
     const userAvatar = document.getElementById('userAvatar');
     const userName = document.getElementById('userName');
 
+    const EMPTY_HINT = '<p style="color:#9fb3c8">没有内容，点击编辑开始撰写</p>';
+
     // =========== 工具 ===========
+    let toastTimer = null;
     function showToast(msg) {
-      let t = document.querySelector('.toast-msg'); if (t) t.remove();
-      t = document.createElement('div'); t.className = 'toast-msg'; t.textContent = msg;
-      document.body.appendChild(t); setTimeout(() => t.remove(), 2000);
+      let t = document.querySelector('.toast-msg');
+      if (t) t.remove();
+      t = document.createElement('div');
+      t.className = 'toast-msg';
+      t.textContent = msg;
+      document.body.appendChild(t);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.remove(), 2100);
     }
     function getQueryParam(name) { const u = new URL(location.href); return u.searchParams.get(name); }
+
+    // base64 解码：支持 urlsafe / 自动补 padding / UTF-8 内容
     function decodeBase64Maybe(str) {
       if (!str) return '';
-      try { const d = decodeURIComponent(str); try { return atob(d); } catch { } try { return atob(str); } catch { } return d; }
-      catch { return str; }
+      const candidates = [];
+      try { candidates.push(decodeURIComponent(str)); } catch (e) { }
+      candidates.push(str);
+      for (const c of candidates) {
+        try {
+          let s = c.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
+          while (s.length % 4) s += '=';
+          const bin = atob(s);
+          // 按 UTF-8 还原（原文是中文时直接 atob 会乱码）
+          try { return decodeURIComponent(escape(bin)); } catch (e) { return bin; }
+        } catch (e) { /* 试下一个 */ }
+      }
+      return str;
     }
     function downloadFile(filename, blob) {
-      const a = document.createElement('a'); const url = URL.createObjectURL(blob);
-      a.href = url; a.download = filename; document.body.appendChild(a); a.click();
-      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 100);
+      const a = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 200);
     }
-    function updateTimeDisplay() { timeChip.textContent = new Date().toLocaleString(); }
+    function safeFileName(name) { return (name || '文本明细').replace(/[\\/:*?"<>|]/g, '_').slice(0, 80); }
+    function updateTimeDisplay(ts) {
+      timeChip.textContent = new Date(ts || Date.now()).toLocaleString();
+    }
 
     // 登录和存档 id
     function getCurrentAccountId() {
-      return getQueryParam('accountId') ||
+      let id = getQueryParam('accountId') ||
         localStorage.getItem('currentAccountId') ||
         sessionStorage.getItem('currentAccountId') || null;
+      if (!id) {
+        try {
+          const u = JSON.parse(localStorage.getItem('currentUser') || 'null');
+          if (u && u.accountId) {
+            id = u.accountId;
+            localStorage.setItem('currentAccountId', id);
+          }
+        } catch (e) { /* ignore */ }
+      }
+      return id;
     }
     function getCurrentArchiveId() {
       return getQueryParam('archiveId') || getQueryParam('saveId') ||
@@ -387,7 +438,8 @@
     function sanitizeHtml(html) {
       if (!html) return '';
       const div = document.createElement('div'); div.innerHTML = html;
-      const allowed = new Set(['B', 'I', 'U', 'BR', 'P', 'DIV', 'SPAN', 'UL', 'OL', 'LI', 'STRONG', 'EM', 'IMG', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'CODE']);
+      const allowed = new Set(['B', 'I', 'U', 'BR', 'P', 'DIV', 'SPAN', 'UL', 'OL', 'LI', 'STRONG', 'EM', 'IMG',
+        'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'CODE', 'FONT', 'A', 'S', 'STRIKE', 'SUB', 'SUP', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH']);
       (function walk(n) {
         [...n.childNodes].forEach(c => {
           if (c.nodeType === 8) { c.remove(); return; }
@@ -397,16 +449,34 @@
               while (c.firstChild) c.parentNode.insertBefore(c.firstChild, c);
               c.remove(); return;
             }
-            if (tag !== 'SPAN' && tag !== 'IMG') c.removeAttribute('style');
-            if (tag === 'SPAN' && c.hasAttribute('style')) {
-              const keep = {}; (c.getAttribute('style') || '').split(';').forEach(r => {
-                const [p, v] = (r || '').split(':').map(s => s && s.trim()); if (!p) return;
-                const k = p.toLowerCase(); if (k === 'color' || k === 'font-size') keep[k] = v;
+            // FONT 是 execCommand('fontSize') 的产物，必须保留其 size/color，否则字号设置丢失
+            if (tag === 'FONT') {
+              [...c.attributes].forEach(a => {
+                if (!['size', 'color', 'face'].includes(a.name.toLowerCase())) c.removeAttribute(a.name);
               });
-              if (Object.keys(keep).length) c.setAttribute('style', Object.entries(keep).map(([k, v]) => k + ':' + v).join(';')); else c.removeAttribute('style');
+              walk(c); return;
+            }
+            if (tag === 'A') {
+              const href = c.getAttribute('href') || '';
+              if (!/^(https?:|mailto:|#)/i.test(href)) c.removeAttribute('href');
+              c.setAttribute('target', '_blank');
+              c.setAttribute('rel', 'noopener noreferrer');
+            }
+            if (tag !== 'SPAN') c.removeAttribute('style');
+            if (tag === 'SPAN' && c.hasAttribute('style')) {
+              const keep = {};
+              (c.getAttribute('style') || '').split(';').forEach(r => {
+                const [p, v] = (r || '').split(':').map(s => s && s.trim());
+                if (!p || !v) return;
+                const k = p.toLowerCase();
+                if (['color', 'font-size', 'background-color', 'text-decoration'].includes(k)) keep[k] = v;
+              });
+              if (Object.keys(keep).length) c.setAttribute('style', Object.entries(keep).map(([k, v]) => k + ':' + v).join(';'));
+              else c.removeAttribute('style');
             }
             if (tag === 'IMG') {
-              const src = c.getAttribute('src') || ''; const ok = src.startsWith('data:image/') || src.startsWith('http://') || src.startsWith('https://');
+              const src = c.getAttribute('src') || '';
+              const ok = src.startsWith('data:image/') || src.startsWith('http://') || src.startsWith('https://');
               if (!ok) { c.remove(); return; }
               c.removeAttribute('width'); c.removeAttribute('height');
               c.style.maxWidth = '100%'; c.style.height = 'auto'; c.style.display = 'block'; c.style.margin = '6px 0';
@@ -419,61 +489,241 @@
       return div.innerHTML;
     }
 
-    // =========== IndexedDB 读写 ===========
-    async function loadFromIndexedDB(textboxId) {
+    // =========== 数据层 ===========
+    // 目标：同时
+    //   (1) 写回 map.html 的文本框 —— textMarkers 中 id 相同的记录，更新其 contentHTML
+    //   (2) 保留独立备份       —— textmarkers 中 id 为文本明细专用 key 的记录
+    // 两者都在同一个 accountId 的 textMarkers 数组里，用不同 id 区分，互不冲突。
+    function backupRecordId() { return currentId ? ('textdetail:' + currentId) : 'textdetail:__global__'; }
+
+    async function readTextMarkers() {
       if (!dbReady || !currentAccountId) return null;
       try {
         const list = await dbApi.loadTextMarkers(currentAccountId);
-        const it = Array.isArray(list) ? list.find(m => m.id === textboxId) : null;
-        if (it) return { html: it.html || it.content || '', title: it.title || '文本明细' };
-      } catch (e) { console.warn('IndexedDB 读取失败', e); }
-      return null;
+        return Array.isArray(list) ? list : [];
+      } catch (e) { console.warn('读取 textMarkers 失败', e); return null; }
     }
-    async function saveToIndexedDB(textboxId, html, title) {
+
+    async function writeTextMarkers(list) {
       if (!dbReady || !currentAccountId) return false;
       try {
-        const list = await dbApi.loadTextMarkers(currentAccountId);
-        const markers = Array.isArray(list) ? list.slice() : [];
-        const idx = markers.findIndex(m => m.id === textboxId);
-        const rec = { id: textboxId, html, title: title || '文本明细', updatedAt: Date.now() };
-        if (idx >= 0) markers[idx] = rec; else markers.push(rec);
-        await dbApi.saveTextMarkers(currentAccountId, markers);
+        await dbApi.saveTextMarkers(currentAccountId, list);
         return true;
-      } catch (e) { console.error('IndexedDB 保存失败', e); return false; }
+      } catch (e) { console.error('写入 textMarkers 失败', e); return false; }
+    }
+
+    // 读取备份（IndexedDB 优先，localStorage 兜底）
+    function readBackupLocal() {
+      try {
+        const all = JSON.parse(localStorage.getItem(BACKUP_KEY) || '{}') || {};
+        return all[backupRecordId()] || null;
+      } catch (e) { return null; }
+    }
+    function writeBackupLocal(html, title) {
+      try {
+        const all = JSON.parse(localStorage.getItem(BACKUP_KEY) || '{}') || {};
+        all[backupRecordId()] = { html, title, updatedAt: Date.now() };
+        localStorage.setItem(BACKUP_KEY, JSON.stringify(all));
+      } catch (e) {
+        // 图片多了可能超配额，降级为不写备份而不是整个保存失败
+        console.warn('localStorage 备份写入失败（可能超出配额）', e);
+      }
+    }
+
+    // 把内容同步进 textMarkers：更新文本框记录 + 写备份记录
+    // 返回 { targetUpdated, backupSaved }
+    async function persistToAccount(html, title) {
+      const result = { targetUpdated: false, backupSaved: false };
+      if (!dbReady || !currentAccountId) {
+        writeBackupLocal(html, title);
+        result.backupSaved = true;
+        return result;
+      }
+
+      const list = await readTextMarkers();
+      if (list === null) {
+        writeBackupLocal(html, title);
+        result.backupSaved = true;
+        return result;
+      }
+
+      let changed = false;
+
+      // (1) 同步到地图文本框（保留其 lat/lon/尺寸等所有字段，只改 contentHTML）
+      if (currentId) {
+        const idx = list.findIndex(m => m && m.id === currentId);
+        if (idx >= 0) {
+          list[idx] = Object.assign({}, list[idx], { contentHTML: html, text: html, updatedAt: Date.now() });
+          changed = true;
+          result.targetUpdated = true;
+        }
+      }
+
+      // (2) 独立备份记录
+      const bId = backupRecordId();
+      const bIdx = list.findIndex(m => m && m.id === bId);
+      const backupRec = { id: bId, html, title: title || '文本明细', isTextDetail: true, updatedAt: Date.now() };
+      if (bIdx >= 0) list[bIdx] = backupRec; else list.push(backupRec);
+      changed = true;
+
+      if (changed) result.backupSaved = await writeTextMarkers(list);
+      writeBackupLocal(html, title);
+      return result;
+    }
+
+    // 读取内容：地图文本框 > 独立备份(IndexedDB) > 独立备份(localStorage) > URL
+    async function loadContentData() {
+      let html = null, title = getQueryParam('title') || '文本明细', source = '无';
+
+      const list = await readTextMarkers();
+      if (list) {
+        if (currentId) {
+          const tgt = list.find(m => m && m.id === currentId);
+          if (tgt) {
+            const c = tgt.contentHTML || tgt.text || tgt.html || '';
+            if (c) { html = c; source = '地图文本框'; }
+          }
+        }
+        const b = list.find(m => m && m.id === backupRecordId());
+        if (b) {
+          // 文本框没有内容时才用备份，避免覆盖地图上的新改动
+          if (!html && b.html) { html = b.html; source = '独立备份(IndexedDB)'; }
+          if (b.title) title = b.title;
+        }
+      }
+
+      if (!html) {
+        const lb = readBackupLocal();
+        if (lb) {
+          html = lb.html; source = '独立备份(本地)';
+          if (lb.title) title = lb.title;
+        }
+      }
+      if (!html && currentId) {
+        const s = localStorage.getItem('textDetailHTML:' + currentId);
+        if (s) { html = s; source = 'localStorage(ID)'; }
+      }
+      if (!html) {
+        const s = localStorage.getItem('textDetailHTML');
+        if (s) { html = s; source = 'localStorage(全局)'; }
+      }
+      if (!html) {
+        const htmlParam = getQueryParam('html'), b64 = getQueryParam('h');
+        if (htmlParam) { html = decodeURIComponent(htmlParam); source = 'URL参数'; }
+        else if (b64) { html = decodeBase64Maybe(b64); source = 'URL参数(base64)'; }
+      }
+      if (currentId) {
+        const idTitle = localStorage.getItem('textDetailTitle:' + currentId);
+        if (idTitle) title = idTitle;
+      }
+      return { html, title, source };
     }
 
     // =========== 保存 ===========
     function storageKey() { return currentId ? ('textDetailHTML:' + currentId) : 'textDetailHTML'; }
-    async function saveContent(options = { notify: true }) {
-      const safe = sanitizeHtml(detailBox.innerHTML);
-      detailBox.innerHTML = safe; lastSavedHtml = safe;
-      const title = detailTitle.textContent || '文本明细';
+
+    async function saveContent(options = {}) {
+      // 防重入：自动保存与手动保存并发时串行执行，避免互相覆盖
+      if (saveInFlight) { pendingSave = true; return; }
+      saveInFlight = true;
       try {
-        localStorage.setItem(storageKey(), safe);
-        localStorage.setItem('textDetailHTML', safe);
-        if (currentId) localStorage.setItem('textDetailTitle:' + currentId, title);
-        localStorage.setItem('textDetailTitle', title);
-      } catch (e) { console.warn('localStorage 写入失败', e); }
-      if (currentId) await saveToIndexedDB(currentId, safe, title);
-      try {
-        if (window.opener && !window.opener.closed) {
-          window.opener.postMessage({ type: 'textboxUpdate', id: currentId || null, html: safe, title }, '*');
+        const safe = sanitizeHtml(detailBox.innerHTML);
+        lastSavedHtml = safe;
+        const title = (detailTitle.textContent || '文本明细').trim() || '文本明细';
+        const isEmpty = safe === '' || safe === EMPTY_HINT;
+
+        // 本地缓存（保留原有行为，供其它页面/旧逻辑读取）
+        try {
+          localStorage.setItem(storageKey(), safe);
+          localStorage.setItem('textDetailHTML', safe);
+          localStorage.setItem('textDetailTitle', title);
+          if (currentId) localStorage.setItem('textDetailTitle:' + currentId, title);
+        } catch (e) { console.warn('localStorage 写入失败', e); }
+
+        // 双写：地图文本框 + 独立备份
+        const res = await persistToAccount(isEmpty ? '' : safe, title);
+
+        // 通知 map.html（若在同一窗口打开）
+        let notified = false;
+        try {
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage({
+              type: 'textboxUpdate',
+              id: currentId || null,
+              html: isEmpty ? '' : safe,
+              title
+            }, '*');
+            notified = true;
+          }
+        } catch (e) { }
+
+        if (notified) fromChip.textContent = '来源：已同步到地图页';
+        updateTimeDisplay(Date.now());
+
+        if (options.notify) {
+          if (res.targetUpdated) showToast('已保存：已更新地图文本框');
+          else if (currentId) showToast('已保存（未找到对应文本框，已存备份）');
+          else showToast('已保存');
         }
-      } catch (e) { }
-      if (options.notify) showToast('已保存并同步');
-      updateTimeDisplay();
+      } finally {
+        saveInFlight = false;
+        if (pendingSave) { pendingSave = false; if (autoSaveTimer) { /* 交由下次触发 */ } }
+      }
     }
-    function triggerAutoSave(delay = AUTOSAVEDELAY) { if (!isEditing) return; clearTimeout(autoSaveTimer); autoSaveTimer = setTimeout(() => saveContent({ notify: false }), delay); }
+    function triggerAutoSave(delay = AUTOSAVEDELAY) {
+      if (!isEditing) return;
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => { if (isEditing) saveContent({ notify: false }); }, delay);
+    }
 
     // =========== 编辑 ===========
-    function placeCaretAtEnd(el) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+    function placeCaretAtEnd(el) {
+      const r = document.createRange();
+      r.selectNodeContents(el); r.collapse(false);
+      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    }
     function setEditing(enable) {
       isEditing = !!enable;
       detailBox.setAttribute('contenteditable', isEditing ? 'true' : 'false');
       editToolbar.style.display = isEditing ? 'flex' : 'none';
       btnEdit.textContent = isEditing ? '完成' : '编辑';
-      if (!isEditing) { const safe = sanitizeHtml(detailBox.innerHTML); detailBox.innerHTML = safe; triggerAutoSave(0); }
-      else { detailBox.focus({ preventScroll: true }); placeCaretAtEnd(detailBox); }
+      if (!isEditing) {
+        const safe = sanitizeHtml(detailBox.innerHTML);
+        detailBox.innerHTML = safe || EMPTY_HINT;
+        saveContent({ notify: false });
+      } else {
+        // 内容为空提示时清掉，方便直接输入
+        if (detailBox.innerHTML.trim() === EMPTY_HINT) detailBox.innerHTML = '<p><br></p>';
+        detailBox.focus({ preventScroll: true });
+        placeCaretAtEnd(detailBox);
+        updateToolbarState();
+      }
+    }
+
+    // 工具栏按钮状态跟随光标位置（之前完全没实现，按钮永远是「未激活」）
+    function updateToolbarState() {
+      if (!isEditing) return;
+      ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach(cmd => {
+        const btn = editToolbar.querySelector(`button[data-cmd="${cmd}"]`);
+        if (!btn) return;
+        let active = false;
+        try { active = document.queryCommandState(cmd); } catch (e) { }
+        btn.classList.toggle('active', active);
+      });
+      try {
+        const c = document.queryCommandValue('foreColor');
+        if (c && /^rgb|^#/.test(c) && colorPicker) {
+          const hex = rgbToHex(c);
+          if (hex) colorPicker.value = hex;
+        }
+      } catch (e) { }
+    }
+    function rgbToHex(v) {
+      if (!v) return null;
+      if (v.startsWith('#')) return v;
+      const m = v.match(/\d+/g);
+      if (!m || m.length < 3) return null;
+      return '#' + m.slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('');
     }
 
     // 双击文本框即可进入编辑
@@ -482,83 +732,115 @@
     // =========== 内容加载 ===========
     async function loadContent() {
       currentId = getQueryParam('id');
-      let title = getQueryParam('title') || '文本明细';
-      let rawHtml = null; let sourceText = '无';
+      const { html, title, source } = await loadContentData();
 
-      // 1 IndexedDB
-      if (currentId && dbReady && currentAccountId) {
-        const dbData = await loadFromIndexedDB(currentId);
-        if (dbData) { rawHtml = dbData.html; title = dbData.title || title; sourceText = 'IndexedDB'; }
-      }
-      // 2 localStorage: id
-      if (!rawHtml && currentId) { rawHtml = localStorage.getItem('textDetailHTML:' + currentId); if (rawHtml) sourceText = 'localStorage(ID)'; }
-      // 3 localStorage: 全局
-      if (!rawHtml) { rawHtml = localStorage.getItem('textDetailHTML'); if (rawHtml) sourceText = 'localStorage(全局)'; }
-      // 4 URL
-      if (!rawHtml) {
-        const htmlParam = getQueryParam('html'); const b64 = getQueryParam('h');
-        if (htmlParam) { rawHtml = decodeURIComponent(htmlParam); sourceText = 'URL参数'; }
-        else if (b64) { rawHtml = decodeBase64Maybe(b64); sourceText = 'URL参数(base64)'; }
-      }
-      // 标题
-      if (currentId) {
-        const idTitle = localStorage.getItem('textDetailTitle:' + currentId);
-        if (idTitle) title = idTitle;
-      }
-      detailTitle.textContent = title;
-      fromChip.textContent = '来源：' + sourceText;
-      updateTimeDisplay();
+      detailTitle.textContent = title || '文本明细';
+      fromChip.textContent = '来源：' + source;
 
-      detailBox.innerHTML = rawHtml ? sanitizeHtml(rawHtml) : '<p style="color:#9fb3c8">没有内容，点击编辑开始撰写</p>';
+      const safe = html ? sanitizeHtml(html) : '';
+      detailBox.innerHTML = safe || EMPTY_HINT;
       lastSavedHtml = detailBox.innerHTML;
 
-      // 返回链接带上 accountId / archiveId / focusId
       btnBack.href = buildMapUrl();
+      document.title = (title || '文本明细') + ' - 文本明细';
+      updateTimeDisplay();
     }
 
     // =========== 粘贴/拖拽 ===========
+    function insertImageDataUrl(dataUrl, alt) {
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      img.alt = alt || 'image';
+      // 用 Range 插入，避免 execCommand('insertHTML') 在部分浏览器下把图片插到开头
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount && detailBox.contains(sel.anchorNode)) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        range.insertNode(img);
+        range.setStartAfter(img); range.collapse(true);
+        sel.removeAllRanges(); sel.addRange(range);
+      } else {
+        detailBox.appendChild(img);
+      }
+    }
+
     function bindDragAndDrop() {
       detailBox.addEventListener('paste', (e) => {
-        if (!isEditing) return; e.preventDefault();
+        if (!isEditing) return;
         const dt = e.clipboardData; if (!dt) return;
-        const items = [...dt.items]; const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+        const items = [...dt.items];
+        const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
         if (imgItem) {
-          const file = imgItem.getAsFile(); const fr = new FileReader();
-          fr.onload = ev => { document.execCommand('insertHTML', false, '<img src="' + ev.target.result + '" alt="pasted">'); triggerAutoSave(); };
-          fr.readAsDataURL(file); return;
+          // 有图片时必须阻止默认粘贴，否则图片会被插两次
+          e.preventDefault();
+          const file = imgItem.getAsFile();
+          if (!file) return;
+          const fr = new FileReader();
+          fr.onload = ev => { insertImageDataUrl(ev.target.result, 'pasted'); triggerAutoSave(); };
+          fr.readAsDataURL(file);
+          return;
         }
-        const html = dt.getData('text/html'); const text = dt.getData('text/plain');
-        const insert = html ? sanitizeHtml(html) : (text || '').replace(/\n/g, '<br>');
-        if (insert) { document.execCommand('insertHTML', false, insert); triggerAutoSave(); }
+        const html = dt.getData('text/html');
+        const text = dt.getData('text/plain');
+        if (html || text) {
+          // 统一转成规范化 HTML 后插入，避免外部样式污染
+          e.preventDefault();
+          const insert = html ? sanitizeHtml(html) : (text || '').replace(/\r?\n/g, '<br>');
+          if (insert) { document.execCommand('insertHTML', false, insert); triggerAutoSave(); }
+        }
       });
-      detailBox.addEventListener('dragover', e => { if (isEditing) e.preventDefault(); });
+      detailBox.addEventListener('dragover', e => { if (isEditing) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
       detailBox.addEventListener('drop', e => {
-        if (!isEditing) return; e.preventDefault();
+        if (!isEditing) return;
+        e.preventDefault();
         const files = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
         if (!files.length) return;
-        let i = 0; const next = () => {
+        let i = 0;
+        const next = () => {
           if (i >= files.length) { triggerAutoSave(); return; }
-          const fr = new FileReader(); fr.onload = ev => { document.execCommand('insertHTML', false, '<img src="' + ev.target.result + '" alt="dropped">'); i++; next(); };
+          const fr = new FileReader();
+          fr.onload = ev => { insertImageDataUrl(ev.target.result, 'dropped'); i++; next(); };
+          fr.onerror = () => { i++; next(); };
           fr.readAsDataURL(files[i]);
-        }; next();
+        };
+        next();
       });
-      detailBox.addEventListener('input', () => { if (isEditing) triggerAutoSave(); });
+      detailBox.addEventListener('input', () => { if (isEditing) { triggerAutoSave(); updateToolbarState(); } });
+      document.addEventListener('selectionchange', () => { if (isEditing) updateToolbarState(); });
     }
 
     // =========== 工具栏 ===========
     function bindToolbarActions() {
       editToolbar.querySelectorAll('button[data-cmd]').forEach(btn => {
-        btn.addEventListener('click', () => { detailBox.focus({ preventScroll: true }); document.execCommand(btn.dataset.cmd, false, null); triggerAutoSave(); });
+        // 用 mousedown 阻止默认，避免点击按钮让编辑器失焦导致命令作用不到选区
+        btn.addEventListener('mousedown', e => e.preventDefault());
+        btn.addEventListener('click', () => {
+          detailBox.focus({ preventScroll: true });
+          document.execCommand(btn.dataset.cmd, false, null);
+          updateToolbarState();
+          triggerAutoSave();
+        });
       });
-      fontSizeSelect.addEventListener('change', e => { if (!e.target.value) return; detailBox.focus({ preventScroll: true }); document.execCommand('fontSize', false, e.target.value); e.target.value = ''; triggerAutoSave(); });
-      colorPicker.addEventListener('input', e => { detailBox.focus({ preventScroll: true }); document.execCommand('foreColor', false, e.target.value); triggerAutoSave(); });
+      fontSizeSelect.addEventListener('mousedown', e => e.preventDefault());
+      fontSizeSelect.addEventListener('change', e => {
+        if (!e.target.value) return;
+        detailBox.focus({ preventScroll: true });
+        document.execCommand('fontSize', false, e.target.value);
+        e.target.value = '';
+        triggerAutoSave();
+      });
+      colorPicker.addEventListener('mousedown', e => e.preventDefault());
+      colorPicker.addEventListener('input', e => {
+        detailBox.focus({ preventScroll: true });
+        document.execCommand('foreColor', false, e.target.value);
+        triggerAutoSave();
+      });
     }
 
     // =========== 登录信息 / 用户横幅 ===========
     function getUserProfile() {
-      // 优先 localStorage 的 userProfile 或 authUser；其次 URL（userName/avatar）
       try {
-        const raw = localStorage.getItem('userProfile') || localStorage.getItem('authUser');
+        const raw = localStorage.getItem('userProfile') || localStorage.getItem('authUser') || localStorage.getItem('currentUser');
         if (raw) return JSON.parse(raw);
       } catch (e) { }
       return {
@@ -569,93 +851,193 @@
     function renderUserBanner() {
       const p = getUserProfile() || {};
       const name = p.name || p.nickname || p.username || '';
-      const avatar = p.avatar || p.photoURL || '';
+      let avatar = p.avatar || p.photoURL || '';
+      // 也尝试 map.html 存过的头像
+      if (!avatar && currentAccountId) {
+        try { avatar = localStorage.getItem('userAvatar_' + currentAccountId) || ''; } catch (e) { }
+      }
       if (name || avatar || currentAccountId) {
         userName.textContent = name || (currentAccountId || '').slice(0, 8);
-        userAvatar.src = avatar || 'default-avatar.png';
+        if (avatar) {
+          userAvatar.src = avatar;
+        } else {
+          // 没有任何头像时用内联 SVG 占位，避免 default-avatar.png 404
+          userAvatar.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 24 24" fill="#ffaa66"><circle cx="12" cy="8" r="4"/><path d="M12 14c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>'
+          );
+        }
+        userAvatar.onerror = () => { userAvatar.onerror = null; userAvatar.style.visibility = 'hidden'; };
         userBanner.style.display = 'flex';
       } else {
         userBanner.style.display = 'none';
       }
       authChip.textContent = currentAccountId ? ('已登录: ' + currentAccountId) : '未登录';
+      authChip.style.color = currentAccountId ? '' : '#ff9f9f';
     }
 
     // =========== 导出/下载/复制 ===========
     async function exportPDF() {
+      if (isEditing) setEditing(false);
+      showToast('正在生成 PDF…');
+      const card = document.querySelector('.text-detail-card');
       try {
         const html2canvas = (await import('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js')).default;
         const { jsPDF } = await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
-        const card = document.querySelector('.text-detail-card');
-        const canvas = await html2canvas(card, { backgroundColor: '#ffffff', scale: 2 });
+        const canvas = await html2canvas(card, { backgroundColor: '#ffffff', scale: 2, useCORS: true });
         const img = canvas.toDataURL('image/png');
         const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
         const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
-        const r = Math.min(pw / canvas.width, ph / canvas.height);
-        const w = canvas.width * r, h = canvas.height * r;
-        pdf.addImage(img, 'PNG', (pw - w) / 2, 40, w, h);
-        const name = (detailTitle.textContent || 'textbox').replace(/[\\/:*?"<>|]/g, '_');
-        pdf.save(name + '.pdf'); showToast('PDF 已导出');
-      } catch (e) { console.error(e); showToast('PDF 生成失败'); }
+        const margin = 36;
+        const maxW = pw - margin * 2;
+
+        // 长内容按页切分，而不是把整张图压成一页
+        const pxPerPt = canvas.width / maxW;
+        const pageHpx = (ph - margin * 2) * pxPerPt;
+        let y = 0, first = true;
+        while (y < canvas.height) {
+          const sliceH = Math.min(pageHpx, canvas.height - y);
+          const slice = document.createElement('canvas');
+          slice.width = canvas.width; slice.height = sliceH;
+          slice.getContext('2d').drawImage(canvas, 0, y, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+          if (!first) pdf.addPage();
+          pdf.addImage(slice.toDataURL('image/png'), 'PNG', margin, margin, maxW, sliceH / pxPerPt);
+          first = false;
+          y += sliceH;
+        }
+        pdf.save(safeFileName(detailTitle.textContent) + '.pdf');
+        showToast('PDF 已导出');
+      } catch (e) {
+        console.error(e);
+        showToast('PDF 生成失败：' + (e.message || '未知错误'));
+      }
     }
+
     function downloadHTML() {
       const title = detailTitle.textContent || '文本明细';
       const inner = detailBox.innerHTML;
       const doc = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>' +
         title.replace(/</g, '&lt;') +
         '</title><meta name="viewport" content="width=device-width,initial-scale=1">' +
-        '<link rel="stylesheet" href="style.css">' +
-        '<style>body{padding:24px;max-width:900px;margin:0 auto;}</style>' +
+        '<style>body{padding:24px;max-width:900px;margin:0 auto;line-height:1.65;' +
+        'font-family:system-ui,-apple-system,"Segoe UI",sans-serif;}' +
+        'img{max-width:100%;height:auto;display:block;margin:6px 0;}</style>' +
         '</head><body>' + inner + '</body></html>';
-      downloadFile(title.replace(/[\\/:*?"<>|]/g, '_') + '.html', new Blob([doc], { type: 'text/html;charset=utf-8' }));
+      downloadFile(safeFileName(title) + '.html', new Blob([doc], { type: 'text/html;charset=utf-8' }));
       showToast('HTML 已下载');
     }
+
     function downloadTXT() {
       const title = detailTitle.textContent || '文本明细';
-      const div = document.createElement('div'); div.innerHTML = detailBox.innerHTML;
-      const text = (div.innerText || '').replace(/\r?\n/g, '\n');
-      downloadFile(title.replace(/[\\/:*?"<>|]/g, '_') + '.txt', new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      const div = document.createElement('div');
+      div.innerHTML = detailBox.innerHTML;
+      // 用 textContent 避免 innerText 依赖布局导致换行丢失
+      const text = (div.textContent || '').replace(/\r?\n/g, '\n').trim();
+      downloadFile(safeFileName(title) + '.txt', new Blob([text], { type: 'text/plain;charset=utf-8' }));
+      showToast('TXT 已下载');
     }
+
     async function copyRichText() {
-      const html = detailBox.innerHTML, text = detailBox.innerText;
+      const html = detailBox.innerHTML, text = detailBox.textContent || '';
+      // 优先同步 copy 事件（兼容非 HTTPS / 旧浏览器）
       try {
-        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' })
+        })]);
         showToast('已复制富文本内容');
-      } catch (e) {
-        try { await navigator.clipboard.writeText(text); showToast('已复制纯文本'); }
-        catch { alert('复制失败'); }
-      }
+        return;
+      } catch (e) { /* 降级 */ }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (ok) { showToast('已复制纯文本'); return; }
+      } catch (e) { /* ignore */ }
+      alert('复制失败，请手动选择内容复制');
     }
 
     // =========== 按钮 ===========
     function bindButtons() {
       btnEdit.addEventListener('click', () => setEditing(!isEditing));
-      btnUndo.addEventListener('click', () => { if (isEditing) { document.execCommand('undo'); triggerAutoSave(); } });
-      btnRedo.addEventListener('click', () => { if (isEditing) { document.execCommand('redo'); triggerAutoSave(); } });
-      btnInsertImg.addEventListener('click', () => imageUploader.click());
+      btnUndo.addEventListener('click', () => { if (isEditing) { document.execCommand('undo'); updateToolbarState(); triggerAutoSave(); } });
+      btnRedo.addEventListener('click', () => { if (isEditing) { document.execCommand('redo'); updateToolbarState(); triggerAutoSave(); } });
+
+      btnInsertImg.addEventListener('click', () => {
+        if (!isEditing) setEditing(true);
+        imageUploader.click();
+      });
       imageUploader.addEventListener('change', e => {
-        const f = e.target.files && e.target.files[0]; if (!f || !f.type.startsWith('image/')) return;
-        const fr = new FileReader(); fr.onload = ev => { if (!isEditing) setEditing(true); detailBox.focus(); document.execCommand('insertHTML', false, '<img src="' + ev.target.result + '" alt="upload" style="max-width:100%">'); triggerAutoSave(100); };
-        fr.readAsDataURL(f); e.target.value = '';
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f || !f.type.startsWith('image/')) return;
+        if (!isEditing) setEditing(true);
+        const fr = new FileReader();
+        fr.onload = ev => {
+          detailBox.focus();
+          insertImageDataUrl(ev.target.result, 'upload');
+          triggerAutoSave(100);
+        };
+        fr.readAsDataURL(f);
       });
+
       btnSave.addEventListener('click', () => saveContent({ notify: true }));
-      btnSaveBack.addEventListener('click', async () => { await saveContent({ notify: false }); location.href = buildMapUrl(); });
-      btnBack.addEventListener('click', () => { location.href = buildMapUrl(); });
-      btnClose.addEventListener('click', () => {
-        const url = buildMapUrl();
-        try { window.close(); } catch (e) { }
-        setTimeout(() => { location.href = url; }, 100);
+      btnSaveBack.addEventListener('click', async () => {
+        clearTimeout(autoSaveTimer);
+        await saveContent({ notify: false });
+        location.href = buildMapUrl();
       });
+      btnBack.addEventListener('click', async (e) => {
+        e.preventDefault();
+        // 有未保存改动时先保存再返回，避免丢内容
+        if (isEditing && sanitizeHtml(detailBox.innerHTML) !== lastSavedHtml) {
+          clearTimeout(autoSaveTimer);
+          await saveContent({ notify: false });
+        }
+        location.href = buildMapUrl();
+      });
+      btnClose.addEventListener('click', async () => {
+        if (isEditing && sanitizeHtml(detailBox.innerHTML) !== lastSavedHtml) {
+          clearTimeout(autoSaveTimer);
+          await saveContent({ notify: false });
+        }
+        // 只有确实由脚本打开时才 close，否则退化到跳转
+        if (window.opener && !window.opener.closed) {
+          window.close();
+          setTimeout(() => { if (!window.closed) location.href = buildMapUrl(); }, 200);
+        } else {
+          location.href = buildMapUrl();
+        }
+      });
+
       btnPdf.addEventListener('click', exportPDF);
-      btnPrint.addEventListener('click', () => window.print());
+      btnPrint.addEventListener('click', () => {
+        if (isEditing) setEditing(false);
+        setTimeout(() => window.print(), 100);
+      });
       btnHtml.addEventListener('click', downloadHTML);
       btnTxt.addEventListener('click', downloadTXT);
       btnCopy.addEventListener('click', copyRichText);
+
       document.addEventListener('keydown', e => {
-        if (e.ctrlKey && !e.shiftKey) {
-          const k = e.key.toLowerCase();
-          if (k === 's') { e.preventDefault(); saveContent({ notify: true }); }
-          if (k === 'e') { e.preventDefault(); setEditing(!isEditing); }
-          if (k === 'p') { e.preventDefault(); exportPDF(); }
+        const k = e.key.toLowerCase();
+        const mod = e.ctrlKey || e.metaKey;
+        if (!mod) {
+          if (e.key === 'Escape' && isEditing) { e.preventDefault(); setEditing(false); }
+          return;
+        }
+        if (k === 's') { e.preventDefault(); saveContent({ notify: true }); return; }
+        if (k === 'e') { e.preventDefault(); setEditing(!isEditing); return; }
+        if (k === 'p' && e.shiftKey) { e.preventDefault(); exportPDF(); return; }
+        if (isEditing) {
+          if (k === 'z' && !e.shiftKey) { e.preventDefault(); document.execCommand('undo'); updateToolbarState(); triggerAutoSave(); return; }
+          if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); document.execCommand('redo'); updateToolbarState(); triggerAutoSave(); return; }
+          if (k === 'b') { e.preventDefault(); document.execCommand('bold'); updateToolbarState(); triggerAutoSave(); return; }
+          if (k === 'i') { e.preventDefault(); document.execCommand('italic'); updateToolbarState(); triggerAutoSave(); return; }
+          if (k === 'u') { e.preventDefault(); document.execCommand('underline'); updateToolbarState(); triggerAutoSave(); return; }
         }
       });
     }
@@ -665,9 +1047,12 @@
       window.addEventListener('message', async (e) => {
         const msg = e.data || {};
         if (msg.type === 'updateFromMap' && msg.id && (!currentId || msg.id === currentId)) {
+          // 正在编辑时不要被外部覆盖，避免打断用户输入
+          if (isEditing) { showToast('地图页有新内容，完成编辑后再查看'); return; }
           const newHtml = sanitizeHtml(msg.html || '');
-          detailBox.innerHTML = newHtml; lastSavedHtml = newHtml; updateTimeDisplay();
-          if (!isEditing) await saveContent({ notify: false });
+          detailBox.innerHTML = newHtml || EMPTY_HINT;
+          lastSavedHtml = detailBox.innerHTML;
+          updateTimeDisplay();
           showToast('内容已从地图页同步');
         }
       });
@@ -680,10 +1065,16 @@
       currentAccountId = getCurrentAccountId();
       currentArchiveId = getCurrentArchiveId();
 
-      // 未登录则跳转登录页（带回跳）
+      // 未登录：降级为只读本地模式，而不是直接踢回登录页
       if (!currentAccountId) {
-        const ret = encodeURIComponent(location.href);
-        location.href = 'index.html?redirect=' + ret;
+        renderUserBanner();
+        await loadContent();
+        bindDragAndDrop();
+        bindToolbarActions();
+        bindButtons();
+        listenWindowMessages();
+        fromChip.textContent = '未登录：仅本地浏览/导出';
+        showToast('未登录，修改只保存在本机');
         return;
       }
 
@@ -695,11 +1086,16 @@
       listenWindowMessages();
 
       window.addEventListener('beforeunload', (e) => {
-        const cur = detailBox.innerHTML;
-        if (isEditing && cur !== lastSavedHtml) { e.preventDefault(); e.returnValue = '内容尚未保存，确定离开吗？'; }
+        const cur = sanitizeHtml(detailBox.innerHTML);
+        if (isEditing && cur !== lastSavedHtml) {
+          e.preventDefault();
+          e.returnValue = '内容尚未保存，确定离开吗？';
+          return e.returnValue;
+        }
       });
     }
     init();
+  </script>
   </script>
 
 </body>

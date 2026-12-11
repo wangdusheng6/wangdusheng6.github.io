@@ -1326,10 +1326,11 @@
             }
         }
 
-        // 升级数据库保证有markers
+        // 注意：运行中无法用 createObjectStore 新增表（会抛 InvalidStateError）。
+        // 表结构统一在 db.js 的 onupgradeneeded 里通过 DB_VERSION 升级。
         function upgradeDB() {
             if (db && !db.objectStoreNames.contains('markers')) {
-                const newStore = db.createObjectStore('markers', { keyPath: 'accountId' });
+                console.warn('缺少 markers 表，请刷新页面以触发数据库升级');
             }
         }
 
@@ -1343,14 +1344,8 @@
 
             // 2. 如果有当前存档，更新存档到accountOwner名下
             if (currentArchiveId) {
-                const markersSimple = markersList.map(m => ({ lat: m.lat, lon: m.lon, name: m.name, category: m.category || 'default' }));
-                const textSimple = textMarkers.map(m => ({
-                    id: m.id,
-                    lat: m.lat, lon: m.lon,
-                    contentHTML: m.contentHTML || '',
-                    width: m.width || 200,
-                    height: m.height || 40
-                }));
+                const markersSimple = serializeMarkers();
+                const textSimple = serializeTextMarkers();
                 const iconDataUrl = document.getElementById('archive-icon')?.src || '';
                 const name = document.getElementById('save-name')?.value.trim() || '未命名存档';
 
@@ -1362,14 +1357,14 @@
                         textMarkersData: textSimple,
                         iconDataUrl: iconDataUrl
                     });
-                    console.log('自动保存到存档成功 (所属者:', accountOwner.username, ')');
+                    console.log('自动保存到存档成功 (所属者:', accountOwner ? accountOwner.username : currentUser.username, ')');
                 } catch (e) {
                     console.warn('自动保存到存档失败:', e);
                 }
             }
 
             // 储存标注到当前用户
-            const markersSimple = markersList.map(m => ({ lat: m.lat, lon: m.lon, name: m.name, category: m.category || 'default' }));
+            const markersSimple = serializeMarkers();
             try {
                 await saveMarkers(currentUser.accountId, markersSimple);
             } catch (e) {
@@ -1377,7 +1372,7 @@
             }
 
             // 储存文本框到当前用户
-            const textSimple = textMarkers.map(m => ({ lat: m.lat, lon: m.lon, text: m.contentHTML || '' }));
+            const textSimple = serializeTextMarkers();
             try {
                 await saveTextMarkers(currentUser.accountId, textSimple);
             } catch (e) {
@@ -1389,6 +1384,15 @@
 
         // 暴露全局工具调用接口
         window.toolManager = { currentColor, getLatLonFromMouse, drawOnCanvas, floodFill, addMarker, saveCurrentSession, clearMarkers };
+
+        // 统一清理登录态：currentUser 与 currentAccountId 必须一起清，
+        // 否则 text.html 会因残留的 currentAccountId 而认为仍处于登录状态。
+        function clearLoginState() {
+            try {
+                localStorage.removeItem('currentUser');
+                localStorage.removeItem('currentAccountId');
+            } catch (e) { /* ignore */ }
+        }
 
         async function startup() {
             await openDB();
@@ -1418,7 +1422,7 @@
 
             if (!user) {
                 alert('用户不存在，请重新登录');
-                localStorage.removeItem('currentUser');
+                clearLoginState();
                 window.location.href = 'index.html';
                 return;
             }
@@ -1464,6 +1468,21 @@
 
             // 加载存档列表到下拉框
             await loadArchiveDropdown(accountOwner.accountId);
+
+            // 从 text.html「返回地图」带回来的 focusId：定位并聚焦到该文本框
+            const focusId = urlParams.get('focusId');
+            if (focusId) {
+                setTimeout(() => {
+                    const rec = textboxMap.get(focusId);
+                    if (rec && rec.el) {
+                        rec.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        rec.el.focus({ preventScroll: true });
+                        window.lastFocusedTextboxId = focusId;
+                        const sm = document.getElementById('status-msg');
+                        if (sm) sm.innerText = '已定位到文本框';
+                    }
+                }, 300);
+            }
 
             // 图形工具按钮
             attachToolEvents();
@@ -1724,13 +1743,15 @@
                 img.src = archive.mapDataUrl;
             }
 
-            // 加载点标注
+            // 加载点标注（兼容老存档的 markers / 新存档的 markersData 两种字段名）
             clearMarkers();
-            (archive.markersData || []).forEach(m => addMarker(m.lat, m.lon, m.name, m.category || 'default'));
+            const archiveMarkers = archive.markersData || archive.markers || [];
+            archiveMarkers.forEach(m => addMarker(m.lat, m.lon, m.name, m.category || 'default'));
 
             // 加载文本框（带内容与尺寸）
             clearTextMarkers();
-            (archive.textMarkersData || []).forEach(m => {
+            const archiveTexts = archive.textMarkersData || archive.textMarkers || [];
+            archiveTexts.forEach(m => {
                 const el = addTextMarker(m.lat, m.lon, m.contentHTML || m.text || '');
                 if (el) {
                     if (m.width) el.style.width = m.width + 'px';
@@ -1743,20 +1764,42 @@
             if (saveNameInput) saveNameInput.value = archive.name;
 
             // 更新图标
-            if (archive.iconDataUrl) {
-                document.getElementById('archive-icon').src = archive.iconDataUrl;
+            const iconEl = document.getElementById('archive-icon');
+            if (iconEl && archive.iconDataUrl) {
+                iconEl.src = archive.iconDataUrl;
             }
 
             currentArchiveId = archiveId;
             document.getElementById('status-msg').innerText = `已加载存档: ${archive.name}`;
         }
 
+        // 统一的标注序列化：避免各处写法不一致导致 category / 尺寸 / id 丢失
+        function serializeMarkers() {
+            return markersList.map(m => ({
+                lat: m.lat,
+                lon: m.lon,
+                name: m.name,
+                category: m.category || 'default'
+            }));
+        }
+        function serializeTextMarkers() {
+            return textMarkers.map(m => ({
+                id: m.id,
+                lat: m.lat,
+                lon: m.lon,
+                contentHTML: m.contentHTML || '',
+                text: m.contentHTML || '',   // 兼容旧字段
+                width: m.width || 200,
+                height: m.height || 40
+            }));
+        }
+
         async function saveAsNewArchive() {
             if (!currentUser) return;
             const name = document.getElementById('save-name').value.trim() || '未命名存档';
             const mapDataUrl = window.drawingCanvas.toDataURL();
-            const markersData = markersList.map(m => ({ lat: m.lat, lon: m.lon, name: m.name }));
-            const textMarkersData = textMarkers.map(m => ({ lat: m.lat, lon: m.lon, text: m.contentHTML || '' }));
+            const markersData = serializeMarkers();
+            const textMarkersData = serializeTextMarkers();
             const iconDataUrl = document.getElementById('archive-icon').src;
 
             const archive = await saveArchive(currentUser.accountId, name, iconDataUrl, mapDataUrl, markersData, textMarkersData);
@@ -1779,8 +1822,8 @@
 
             const name = document.getElementById('save-name').value.trim() || '未命名存档';
             const mapDataUrl = window.drawingCanvas.toDataURL();
-            const markersData = markersList.map(m => ({ lat: m.lat, lon: m.lon, name: m.name }));
-            const textMarkersData = textMarkers.map(m => ({ lat: m.lat, lon: m.lon, text: m.contentHTML || '' }));
+            const markersData = serializeMarkers();
+            const textMarkersData = serializeTextMarkers();
             const iconDataUrl = document.getElementById('archive-icon').src;
 
             await updateArchive(currentArchiveId, { name, mapDataUrl, markersData, textMarkersData, iconDataUrl });
@@ -1833,8 +1876,8 @@
                         // 已有存档，更新
                         const name = document.getElementById('save-name').value.trim() || '未命名存档';
                         const mapDataUrl = window.drawingCanvas.toDataURL();
-                        const markersData = markersList.map(m => ({ lat: m.lat, lon: m.lon, name: m.name }));
-                        const textMarkersData = textMarkers.map(m => ({ lat: m.lat, lon: m.lon, text: (m.contentHTML || '') }));
+                        const markersData = serializeMarkers();
+                        const textMarkersData = serializeTextMarkers();
 
                         await updateArchive(currentArchiveId, {
                             name,
@@ -1964,8 +2007,8 @@
                         if (currentArchiveId) {
                             const name = document.getElementById('save-name').value.trim() || '未命名存档';
                             const mapDataUrl = window.drawingCanvas.toDataURL();
-                            const markersData = markersList.map(m => ({ lat: m.lat, lon: m.lon, name: m.name }));
-                            const textMarkersData = textMarkers.map(m => ({ lat: m.lat, lon: m.lon, text: (m.contentHTML || '') }));
+                            const markersData = serializeMarkers();
+                            const textMarkersData = serializeTextMarkers();
                             await updateArchive(currentArchiveId, { name, mapDataUrl, markersData, textMarkersData, iconDataUrl: iconUrl });
                             document.getElementById('status-msg').innerText = '图标已更换并保存';
                         } else {
@@ -2772,7 +2815,7 @@
             // 修改退出按钮逻辑
             document.getElementById('logout-btn').onclick = async () => {
                 await saveCurrentSession();
-                localStorage.removeItem('currentUser');
+                clearLoginState();
                 window.location.href = 'index.html';
             };
 
@@ -2995,9 +3038,9 @@
             if (sunLonSlider) sunLonSlider.oninput = updateSunPosition;
             if (sunIntensitySlider) sunIntensitySlider.oninput = updateSunPosition;
 
-            // 修改密码按钮
+            // 修改密码按钮（带上 accountId，登录页会自动填入）
             document.getElementById('change-pwd-btn')?.addEventListener('click', () => {
-                window.location.href = `index.html?accountId=${currentUser.accountId}&username=${encodeURIComponent(currentUser.username)}`;
+                window.location.href = `index.html?accountId=${encodeURIComponent(currentUser.accountId)}`;
             });
 
             // 注销账号按钮
@@ -3018,19 +3061,23 @@
             // 初始化太阳位置
             updateSunPosition();
             bindNumberClickEditors();
-            // 离开页面时自动登出
+            listenTextDetailMessages();
+            // 离开页面时清理登录态。
+            // 注意：用 window.open 打开明细页(text.html)时，本页会触发 visibilitychange，
+            // 之前会把 currentUser 清掉，导致新开的标签页读不到登录态而被踢回登录页。
+            // 这里只在「真正关闭/跳转到其他页面」时清理，且开子窗口期间跳过一次。
+            let openingChildWindow = false;
             window.addEventListener('beforeunload', () => {
-                if (currentUser) {
-                    localStorage.removeItem('currentUser');
+                if (currentUser && !openingChildWindow) {
+                    clearLoginState();
                 }
             });
 
-            // 页面隐藏时也自动登出（切换标签页等）
-            document.addEventListener('visibilitychange', () => {
-                if (document.hidden && currentUser) {
-                    localStorage.removeItem('currentUser');
-                }
-            });
+            // 暴露给「查看明细」使用：开窗口期间不清理登录态
+            window.__markChildWindowOpen = () => {
+                openingChildWindow = true;
+                setTimeout(() => { openingChildWindow = false; }, 3000);
+            };
             let longPressTimer = null;
             let longPressStart = null;
             const LONG_PRESS_MS = 550;
@@ -3122,10 +3169,19 @@
                 addItem('查看明细', () => {
                     const t = getTargetTextbox();
                     if (!t) { alert('请先聚焦一个文本框或将鼠标靠近绑定的标注'); return; }
-                    // 用 localStorage 临时传值到新窗口
+                    const tid = (t.meta && t.meta.id) || t.el.dataset.id || '';
+                    const title = (t.meta && t.meta.title) || '文本明细';
+                    // 用 localStorage 临时传值到新窗口（旧逻辑保留，作为兜底）
                     localStorage.setItem('textDetailHTML', t.el.innerHTML || '');
-                    localStorage.setItem('textDetailTitle', (t.meta && t.meta.title) || '文本明细');
-                    window.open('text.html', '_blank');
+                    localStorage.setItem('textDetailTitle', title);
+                    // 带上文本框 id 与标题，明细页保存时才能同步回来
+                    const sp = new URLSearchParams();
+                    if (tid) sp.set('id', tid);
+                    sp.set('title', title);
+                    if (currentUser) sp.set('accountId', currentUser.accountId);
+                    if (currentArchiveId) sp.set('archiveId', currentArchiveId);
+                    if (typeof window.__markChildWindowOpen === 'function') window.__markChildWindowOpen();
+                    window.open('text.html?' + sp.toString(), '_blank');
                 });
 
                 document.body.appendChild(menu);
@@ -3186,6 +3242,46 @@
                     input.click();
                 });
             }
+        }
+
+        // ===== 接收明细页(text.html)回传的编辑结果 =====
+        // text.html 保存时通过 window.opener.postMessage 发送 {type:'textboxUpdate', id, html, title}
+        // 之前 map.html 没有监听，导致在明细页做的修改会静默丢失。
+        function listenTextDetailMessages() {
+            window.addEventListener('message', (e) => {
+                const msg = e.data || {};
+                if (msg.type !== 'textboxUpdate') return;
+                const html = typeof msg.html === 'string' ? msg.html : '';
+
+                // 定位目标文本框：优先按 id，其次按当前聚焦/锚点
+                let meta = msg.id ? (textMarkers.find(t => t.id === msg.id) || null) : null;
+                if (!meta) {
+                    const t = getTargetTextbox();
+                    meta = t ? t.meta : null;
+                }
+
+                const sm = document.getElementById('status-msg');
+                if (!meta) {
+                    if (sm) sm.innerText = '收到明细页内容，但未找到对应文本框';
+                    return;
+                }
+
+                const rec = textboxMap.get(meta.id);
+                if (rec && rec.el) {
+                    const safe = sanitizeHTML(html);
+                    rec.el.innerHTML = safe || '';
+                    meta.contentHTML = safe;
+                    if (msg.title) meta.title = msg.title;
+                    // persistTextbox 会同步元数据并触发保存
+                    persistTextbox(rec.el);
+                } else {
+                    meta.contentHTML = sanitizeHTML(html);
+                    if (msg.title) meta.title = msg.title;
+                    try { saveCurrentSession(); } catch (err) { console.warn(err); }
+                }
+
+                if (sm) sm.innerText = '已同步来自明细页的修改';
+            });
         }
 
         startup();
