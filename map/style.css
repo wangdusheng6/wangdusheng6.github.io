@@ -1,4 +1,49 @@
 /* ========== 来自原3D世界地图的公共样式 ========== */
+
+/* 全站统一的主题变量。
+ * text.html 等页面引用了 var(--bg) / var(--text) 等，但此前从未定义，
+ * 导致它退化到各自的内联兜底色，整体观感与其它页面不一致。
+ * 这里统一取值，让四个页面共用同一套配色。 */
+:root {
+    /* 背景层次 */
+    --bg: #0b121a;
+    /* 页面底色（深空蓝黑） */
+    --card: #111a24;
+    /* 卡片/面板底色 */
+    --panel: #1e2a32;
+    /* 面板/输入框底色（与 map.html 一致） */
+    --panel-hover: #2d3e4b;
+    /* 悬停态（与 map.html 一致） */
+
+    /* 文字 */
+    --text: #e8edf2;
+    /* 主要文字 */
+    --text-strong: #ffdd99;
+    /* 高亮文字（与 map.html 一致） */
+    --muted: #8aaec0;
+    /* 次要文字（与 home.html 一致） */
+
+    /* 线条与强调 */
+    --border: #7f9cbb;
+    /* 边框（各页面最常用的描边色） */
+    --border-soft: #2a3a4a;
+    /* 浅分隔线 */
+    --accent: #ffaa66;
+    /* 主强调色（橙色） */
+    --accent-soft: #ffd966;
+    /* 次强调色 */
+    --success: #a3e4a3;
+    --danger: #ffaa88;
+    --link: #2c7da0;
+    --link-hover: #1f6390;
+
+    /* 按钮 */
+    --btn-bg: var(--panel);
+    --btn-hover: var(--panel-hover);
+    --radius: 8px;
+    --radius-lg: 12px;
+}
+
 * {
     box-sizing: border-box;
     user-select: none;

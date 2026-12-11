@@ -319,7 +319,14 @@
             drawingReady = true;
             const dynamicTexture = new THREE.CanvasTexture(canvas);
             dynamicTexture.magFilter = THREE.LinearFilter;
-            dynamicTexture.minFilter = THREE.LinearFilter;
+            // 极区纹理被强烈压缩，用 mipmap 三线性过滤可显著减少锯齿和摩尔纹。
+            // 2048x1024 是 2 的幂，可安全开启 generateMipmaps。
+            dynamicTexture.minFilter = THREE.LinearMipmapLinearFilter;
+            dynamicTexture.generateMipmaps = true;
+            dynamicTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            dynamicTexture.wrapS = THREE.RepeatWrapping;
+            dynamicTexture.wrapT = THREE.ClampToEdgeWrapping;
+            dynamicTexture.needsUpdate = true;
             earthMaterial.map = dynamicTexture;
             earthMaterial.needsUpdate = true;
             originalWorldImage = canvas;
@@ -481,6 +488,10 @@
 
             window.drawingTexture.image = toDisplay;
             window.drawingTexture.needsUpdate = true;
+            // 有选区叠加层时贴图内容变化，需要重建 mipmap 才能保持极区清晰
+            if (needOverlay && window.drawingTexture.generateMipmaps) {
+                try { window.drawingTexture.needsUpdate = true; } catch (e) { }
+            }
             if (earthMaterial) earthMaterial.needsUpdate = true;
         }
 
@@ -532,9 +543,8 @@
                 radius * Math.cos(phi),
                 radius * Math.sin(phi) * Math.sin(theta)
             );
-            // 更新显示文本
-            const div = marker.label.element;
-            div.textContent = `${marker.name} (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
+            // 更新显示文本（含等级徽标）
+            renderMarkerLabelText(marker);
         }
         function setEditMarkerMode() {
             resetToolModes();
@@ -571,10 +581,40 @@
                 if (input === null) return;
                 const name = input.trim() || marker.name;
                 marker.name = name;
-                const div = marker.label.element;
-                div.textContent = `${marker.name} (${marker.lat.toFixed(2)}, ${marker.lon.toFixed(2)})`;
+                renderMarkerLabelText(marker);
                 document.getElementById('status-msg').innerText = `名称已更新为：${marker.name}`;
                 saveCurrentSession();
+            }));
+
+            // 设置等级（数值 1~5，影响字号/字重/光晕，形成视觉分层）
+            menu.appendChild(mkBtn('设置等级（当前 L' + normalizeLevel(marker.level) + '）', () => {
+                const rows = Object.keys(LEVEL_STYLES).map(k => {
+                    const n = parseInt(k, 10);
+                    const lv = LEVEL_STYLES[n];
+                    return `<option value="${n}" ${n === normalizeLevel(marker.level) ? 'selected' : ''}>${lv.label}</option>`;
+                }).join('');
+
+                const sub = document.createElement('div');
+                sub.style.cssText = 'margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;';
+                Object.keys(LEVEL_STYLES).forEach(k => {
+                    const n = parseInt(k, 10);
+                    const lv = LEVEL_STYLES[n];
+                    const b = document.createElement('button');
+                    b.textContent = 'L' + n;
+                    b.title = lv.label;
+                    b.style.cssText = `padding:6px 10px;background:${n === normalizeLevel(marker.level) ? '#ffaa66' : '#2d3e4b'};color:${n === normalizeLevel(marker.level) ? '#10202c' : '#ffdd99'};border:1px solid #7f9cbb;border-radius:6px;cursor:pointer;font-size:${12 + n}px;`;
+                    b.onclick = () => {
+                        saveToUndoStack();
+                        marker.level = normalizeLevel(n);
+                        applyMarkerStyle(marker);
+                        const msg = document.getElementById('status-msg');
+                        if (msg) msg.innerText = `等级已设为：L${marker.level}（${lv.label}）`;
+                        saveCurrentSession();
+                        menu.remove();
+                    };
+                    sub.appendChild(b);
+                });
+                menu.appendChild(sub);
             }));
 
             // 改位置（用当前点击位置）
@@ -643,7 +683,7 @@
 
         function takeSnapshot() {
             const image = ctx.getImageData(0, 0, texWidth, texHeight);
-            const markers = markersList.map(m => ({ lat: m.lat, lon: m.lon, name: m.name, category: m.category || 'default' }));
+            const markers = markersList.map(m => ({ lat: m.lat, lon: m.lon, name: m.name, category: m.category || 'default', level: normalizeLevel(m.level) }));
             const texts = textMarkers.map(t => ({
                 id: t.id, lat: t.lat, lon: t.lon,
                 contentHTML: t.contentHTML || '', width: t.width || 200, height: t.height || 40
@@ -662,7 +702,7 @@
             ctx.putImageData(snap.image, 0, 0);
             // 标注
             clearMarkers(); // 你的 clearMarkers 已从场景移除
-            snap.markers.forEach(m => addMarker(m.lat, m.lon, m.name, m.category || 'default'));
+            snap.markers.forEach(m => addMarker(m.lat, m.lon, m.name, m.category || 'default', m.level));
             // 框
             clearTextMarkers();
             snap.texts.forEach(t => {
@@ -711,9 +751,58 @@
             saveCurrentSession();
         }
 
+        // 等角圆柱投影（Equirectangular）在极区会把东西方向无限拉伸：
+        // 同样的一个圆形笔刷，在赤道是圆的，到了纬度 80° 会变成宽度翻倍的椭圆，
+        // 越靠近极点越宽，最终变成「长方形色块」，并且相邻笔迹之间出现锯齿和溢出。
+        //
+        // 修正方式：按 1/cos(lat) 收缩横向半径，让画布上的笔刷投影回球面后仍是圆形。
+        //   球面上 1 像素的弧长 ∝ cos(lat)，所以横向应乘 cos(lat)。
+        // 同时把半径限制在合理范围，避免在极点附近把半径缩到 0 或放大到溢出。
+        const MIN_LAT_SCALE = 0.02;   // 纬度 ~88.85° 以上不再继续收缩，防止除零
+        function getLatScale(lat) {
+            const rad = Math.max(-89.9, Math.min(89.9, lat)) * Math.PI / 180;
+            const s = Math.cos(rad);
+            return Math.max(MIN_LAT_SCALE, Math.abs(s));
+        }
+
+        // 沿两点之间的球面大圆轨迹补点，避免鼠标快速移动时出现断点和「溅出」的毛刺。
+        // 直接把 3D 球面点做归一化线性插值（nlerp）近似大圆，效果足够且开销很小。
+        function strokeSegment(from, to, color, isEraser, radius) {
+            if (!from) { drawOnCanvas(to.lat, to.lon, color, radius, isEraser); return; }
+            // 经纬度差换算成大致屏幕距离，决定插值步数
+            let dLon = to.lon - from.lon;
+            // 跨 180° 经线时取更短路径，避免绕地球一整圈
+            if (dLon > 180) dLon -= 360;
+            if (dLon < -180) dLon += 360;
+            const dLat = to.lat - from.lat;
+
+            // 经度方向在极区被拉长，换算成等效角距时要乘以 cos(lat)
+            const midLat = (from.lat + to.lat) / 2;
+            const cosMid = Math.max(0.02, Math.abs(Math.cos(midLat * Math.PI / 180)));
+            const dist = Math.hypot(dLat, dLon * cosMid);   // 单位：度
+
+            // 每段不超过 0.35°，相当于在 2048x1024 贴图上约 2 像素，足够平滑
+            const steps = Math.min(400, Math.max(1, Math.ceil(dist / 0.35)));
+            for (let i = 1; i <= steps; i++) {
+                const t = i / steps;
+                let lat = from.lat + dLat * t;
+                let lon = from.lon + dLon * t;
+                // 纬度越界时夹紧到极点附近，避免画到贴图外面
+                lat = Math.max(-89.9, Math.min(89.9, lat));
+                if (lon > 180) lon -= 360;
+                if (lon < -180) lon += 360;
+                drawOnCanvas(lat, lon, color, radius, isEraser);
+            }
+        }
+
         function drawOnCanvas(lat, lon, color, radius = brushSize, isEraser = false) {
             if (!drawingReady) return;
             const mask = getActiveSelectionMaskCanvas();
+
+            // 极区补偿：横向半径按纬度收缩，纵向保持原半径
+            const latScale = getLatScale(lat);
+            const rx = Math.max(0.5, radius * latScale);
+            const ry = Math.max(0.5, radius);
 
             // 如果没有选区，沿用原有直画到主画布的逻辑
             if (!mask) {
@@ -723,20 +812,21 @@
 
                 function drawAt(px, py) {
                     ctx.beginPath();
-                    ctx.arc(px, py, radius, 0, Math.PI * 2);
+                    // 用椭圆代替圆，横向按 cos(lat) 收缩
+                    ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
                     ctx.fillStyle = isEraser ? '#ffffff' : color;
                     ctx.fill();
                 }
 
                 drawAt(x, y);
-                if (x - radius < 0) { drawAt(x + texWidth, y); }
-                if (x + radius > texWidth) { drawAt(x - texWidth, y); }
-                if (y - radius < 0) { drawAt(x, y + texHeight); }
-                if (y + radius > texHeight) { drawAt(x, y - texHeight); }
-                if (y - radius < 0 && x - radius < 0) { drawAt(x + texWidth, y + texHeight); }
-                if (y - radius < 0 && x + radius > texWidth) { drawAt(x - texWidth, y + texHeight); }
-                if (y + radius > texHeight && x - radius < 0) { drawAt(x + texWidth, y - texHeight); }
-                if (y + radius > texHeight && x + radius > texWidth) { drawAt(x - texWidth, y - texHeight); }
+                if (x - rx < 0) { drawAt(x + texWidth, y); }
+                if (x + rx > texWidth) { drawAt(x - texWidth, y); }
+                if (y - ry < 0) { drawAt(x, y + texHeight); }
+                if (y + ry > texHeight) { drawAt(x, y - texHeight); }
+                if (y - ry < 0 && x - rx < 0) { drawAt(x + texWidth, y + texHeight); }
+                if (y - ry < 0 && x + rx > texWidth) { drawAt(x - texWidth, y + texHeight); }
+                if (y + ry > texHeight && x - rx < 0) { drawAt(x + texWidth, y - texHeight); }
+                if (y + ry > texHeight && x + rx > texWidth) { drawAt(x - texWidth, y - texHeight); }
                 ctx.restore();
                 updateTexture();
                 return;
@@ -750,19 +840,20 @@
             paintCtx.save();
             function drawAt(px, py) {
                 paintCtx.beginPath();
-                paintCtx.arc(px, py, radius, 0, Math.PI * 2);
+                // 同样做极区补偿，与无选区分支保持一致
+                paintCtx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
                 paintCtx.fillStyle = isEraser ? '#ffffff' : color;
                 paintCtx.fill();
             }
             drawAt(x, y);
-            if (x - radius < 0) { drawAt(x + texWidth, y); }
-            if (x + radius > texWidth) { drawAt(x - texWidth, y); }
-            if (y - radius < 0) { drawAt(x, y + texHeight); }
-            if (y + radius > texHeight) { drawAt(x, y - texHeight); }
-            if (y - radius < 0 && x - radius < 0) { drawAt(x + texWidth, y + texHeight); }
-            if (y - radius < 0 && x + radius > texWidth) { drawAt(x - texWidth, y + texHeight); }
-            if (y + radius > texHeight && x - radius < 0) { drawAt(x + texWidth, y - texHeight); }
-            if (y + radius > texHeight && x + radius > texWidth) { drawAt(x - texWidth, y - texHeight); }
+            if (x - rx < 0) { drawAt(x + texWidth, y); }
+            if (x + rx > texWidth) { drawAt(x - texWidth, y); }
+            if (y - ry < 0) { drawAt(x, y + texHeight); }
+            if (y + ry > texHeight) { drawAt(x, y - texHeight); }
+            if (y - ry < 0 && x - rx < 0) { drawAt(x + texWidth, y + texHeight); }
+            if (y - ry < 0 && x + rx > texWidth) { drawAt(x - texWidth, y + texHeight); }
+            if (y + ry > texHeight && x - rx < 0) { drawAt(x + texWidth, y - texHeight); }
+            if (y + ry > texHeight && x + rx > texWidth) { drawAt(x - texWidth, y - texHeight); }
             paintCtx.restore();
 
             // 裁剪：只保留选区内的笔迹
@@ -1059,18 +1150,61 @@
             danger: { bg: '#3a1e1eee', border: '#ff6666', color: '#ffe3e3', fontSize: '13px', padding: '4px 12px' }
         };
 
+        // 等级（重要度）定义：与「类别」是两个独立维度
+        //   类别决定配色，等级决定字号与光晕强度（数值越大越醒目）
+        const LEVEL_STYLES = {
+            1: { label: 'L1 · 低',  fontSize: 11, fontWeight: '400', glow: 0,   scale: 0.92 },
+            2: { label: 'L2 · 中',  fontSize: 13, fontWeight: '500', glow: 4,   scale: 1.00 },
+            3: { label: 'L3 · 高',  fontSize: 15, fontWeight: '600', glow: 8,   scale: 1.08 },
+            4: { label: 'L4 · 很高', fontSize: 17, fontWeight: '700', glow: 14,  scale: 1.16 },
+            5: { label: 'L5 · 最高', fontSize: 20, fontWeight: '800', glow: 22,  scale: 1.26 }
+        };
+        const DEFAULT_LEVEL = 2;
+
+        function normalizeLevel(v) {
+            const n = parseInt(v, 10);
+            if (!isFinite(n)) return DEFAULT_LEVEL;
+            return Math.max(1, Math.min(5, n));
+        }
+
         function applyMarkerStyle(m) {
             const style = CATEGORY_STYLES[m.category || 'default'] || CATEGORY_STYLES.default;
+            const level = normalizeLevel(m.level);
+            const lv = LEVEL_STYLES[level] || LEVEL_STYLES[DEFAULT_LEVEL];
             const div = m.label.element;
             div.style.background = style.bg;
             div.style.border = `1px solid ${style.border}`;
             div.style.color = style.color;
-            div.style.fontSize = style.fontSize;
+            // 等级覆盖字号与字重，产生明显的视觉分层
+            div.style.fontSize = lv.fontSize + 'px';
+            div.style.fontWeight = lv.fontWeight;
             div.style.padding = style.padding;
+            // 高等级加光晕
+            div.style.boxShadow = lv.glow > 0
+                ? `0 0 ${lv.glow}px ${style.border}, 0 0 ${Math.round(lv.glow / 2)}px ${style.border} inset`
+                : 'none';
+            div.style.transform = `scale(${lv.scale})`;
+            div.style.transformOrigin = 'center center';
+            div.style.transition = 'box-shadow 120ms ease, transform 120ms ease';
+            // 在文字前显示等级徽标
+            div.dataset.level = String(level);
+            renderMarkerLabelText(m);
         }
 
-        function addMarker(lat, lon, name, category = 'default') {
+        // 统一的标注文字渲染：名称 + 等级徽标 + 坐标
+        function renderMarkerLabelText(m) {
+            const div = m.label.element;
+            const level = normalizeLevel(m.level);
+            const lv = LEVEL_STYLES[level] || LEVEL_STYLES[DEFAULT_LEVEL];
+            const badge = `<span style="display:inline-block;min-width:1.6em;text-align:center;margin-right:6px;padding:0 5px;border-radius:8px;background:rgba(255,255,255,0.16);font-size:0.82em;letter-spacing:0;">L${level}</span>`;
+            const safeName = String(m.name == null ? '' : m.name).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+            div.innerHTML = `${badge}${safeName} <span style="opacity:.7">(${m.lat.toFixed(2)}, ${m.lon.toFixed(2)})</span>`;
+            div.title = `等级 ${lv.label}`;
+        }
+
+        function addMarker(lat, lon, name, category = 'default', level = DEFAULT_LEVEL) {
             const div = document.createElement('div');
+            // 用 innerHTML 由 renderMarkerLabelText 统一渲染（含等级徽标）
             div.textContent = `${name} (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
             div.style.cssText = 'background:#1e2a3aee; color:#ffdd99; padding:4px 12px; border-radius:30px; border:1px solid #ffaa66; font-size:13px; backdrop-filter:blur(4px); white-space:nowrap;';
             div.className = 'marker-label';
@@ -1080,11 +1214,32 @@
             const theta = lon * Math.PI / 180;
             labelObj.position.set(radius * Math.sin(phi) * Math.cos(theta), radius * Math.cos(phi), radius * Math.sin(phi) * Math.sin(theta));
             scene.add(labelObj);
-            const marker = { label: labelObj, lat, lon, name, category };
+            const marker = { label: labelObj, lat, lon, name, category, level: normalizeLevel(level) };
             markersList.push(marker);
             applyMarkerStyle(marker);
+            // 需求：双击标注点应直接进入「编辑点」模式并弹出编辑菜单。
+            // 标注是 CSS2DObject，其 DOM 元素就是 label 的 element，直接绑双击最可靠。
+            attachMarkerDblClick(marker);
             saveCurrentSession && saveCurrentSession().catch(() => { });
             return labelObj;
+        }
+
+        // 给标注绑定双击 -> 切换到编辑模式并弹出菜单
+        function attachMarkerDblClick(marker) {
+            const el = marker.label && marker.label.element;
+            if (!el) return;
+            if (el._dblBound) return;
+            el._dblBound = true;
+            el.style.cursor = 'pointer';
+            el.addEventListener('dblclick', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                // 双击 = 进入编辑模式（按钮状态同步高亮）
+                setEditMarkerMode();
+                const idx = markersList.indexOf(marker);
+                if (idx < 0) return;
+                showMarkerEditMenu({ index: idx, marker }, e.clientX, e.clientY);
+            });
         }
 
         // 文本标注相关
@@ -1110,10 +1265,26 @@
                 window.lastFocusedTextboxId = el.dataset.id; // 记录当前焦点
                 if (!el._undoPushed) { saveToUndoStack(); el._undoPushed = true; }
                 showToolbar(toolbar, el);
+                // 编辑期间强制保持可见，避免鼠标移开标注后框被隐藏、输入被打断
+                window.__textboxKeepVisible = el.dataset.id;
+            });
+            // 需求：点击文本框编辑时自动切换到「文本模式」，
+            // 否则当前若是鼠标模式，框会被 mousemove 立即隐藏。
+            el.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                if (!isAddTextMode) {
+                    setDrawingMode('text');
+                    document.getElementById('status-msg').innerText = '文本框模式: 正在编辑文本框（失焦后恢复）';
+                }
+                window.lastFocusedTextboxId = el.dataset.id;
+                window.__textboxKeepVisible = el.dataset.id;
+                updateAllTextBoxPositions();
             });
             el.addEventListener('blur', () => {
                 el._undoPushed = false;
                 toolbar.style.display = 'none';
+                // 失去焦点后解除强制可见
+                if (window.__textboxKeepVisible === el.dataset.id) window.__textboxKeepVisible = null;
                 persistTextbox(el);
             });
             el.addEventListener('blur', () => { toolbar.style.display = 'none'; persistTextbox(el); });
@@ -1185,31 +1356,96 @@
             textMarkers.push(rec);
             textboxMap.set(id, { el, toolbar, ro });
 
+            // 文本框自身也提供「查看明细 / 保存PDF / 导入文档」入口。
+            // 之前只能通过「文本」按钮右键唤出菜单，用户直接右键文本框没有任何反应，
+            // 导致文本明细页实际上进不去。
+            el.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.lastFocusedTextboxId = id;
+                showTextBtnMenu(e.clientX, e.clientY);
+            });
+            // 移动端长按
+            let tbPressTimer = null;
+            el.addEventListener('touchstart', (e) => {
+                const t = e.touches && e.touches[0];
+                window.lastFocusedTextboxId = id;
+                tbPressTimer = setTimeout(() => {
+                    if (t) showTextBtnMenu(t.clientX, t.clientY);
+                }, 600);
+            }, { passive: true });
+            ['touchend', 'touchcancel', 'touchmove'].forEach(ev => {
+                el.addEventListener(ev, () => {
+                    if (tbPressTimer) { clearTimeout(tbPressTimer); tbPressTimer = null; }
+                }, { passive: true });
+            });
+
+            // 双击文本框空白区域也可直接进入明细页（更直观的入口）
+            el.addEventListener('dblclick', (e) => {
+                // 避免与文本选中双击冲突：只有在没有选中文本时才触发
+                const sel = window.getSelection();
+                if (sel && String(sel).length > 0) return;
+                e.preventDefault();
+                openTextDetail(id, el);
+            });
+
             // 初次定位
             updateAllTextBoxPositions();
             saveCurrentSession && saveCurrentSession();
             return el;
         }
 
+        // 打开文本明细页（统一入口，供菜单和双击复用）
+        function openTextDetail(id, el) {
+            const meta = textMarkers.find(t => t.id === id) || null;
+            const title = (meta && meta.title) || '文本明细';
+            localStorage.setItem('textDetailHTML', (el && el.innerHTML) || '');
+            localStorage.setItem('textDetailTitle', title);
+            const sp = new URLSearchParams();
+            if (id) sp.set('id', id);
+            sp.set('title', title);
+            if (currentUser) sp.set('accountId', currentUser.accountId);
+            if (currentArchiveId) sp.set('archiveId', currentArchiveId);
+            if (typeof window.__markChildWindowOpen === 'function') window.__markChildWindowOpen();
+            window.open('text.html?' + sp.toString(), '_blank');
+        }
+
         function updateAllTextBoxPositions() {
             if (!renderer || !camera) return;
             // 当前激活锚点（由鼠标悬停或点击设置）
             let anchor = window.activeTextAnchor;
-            // 如果没有激活锚点，也允许全部文本框在前方时显示并各自就位（不会堆叠）
-            const allVisible = !anchor;
 
-            // 先按前后可见性设置 display
+            // 需求：光标在标注上时才显示文本框，不在上面时不显示。
+            // 因此没有锚点 => 一个文本框都不显示。
+            // 例外：正在编辑某个文本框（焦点在框内）时必须保持可见，否则输入会被打断。
+            if (!anchor && !window.__textboxKeepVisible) {
+                textboxMap.forEach(({ el }) => { el.style.display = 'none'; });
+                return;
+            }
+
             const groups = new Map(); // key: "lat,lon" -> [{rec, m}]
             textMarkers.forEach(m => {
                 const rec = textboxMap.get(m.id);
                 if (!rec) return;
+
+                // 正在编辑的框强制显示
+                const keepVisible = window.__textboxKeepVisible === m.id;
+                if (keepVisible) {
+                    rec.el.style.display = 'block';
+                    const key = `${m.lat.toFixed(6)},${m.lon.toFixed(6)}`;
+                    if (!groups.has(key)) groups.set(key, []);
+                    groups.get(key).push({ rec, m });
+                    return;
+                }
+
                 const proj = projectLatLonToClient(m.lat, m.lon);
-                let visible;
-                if (allVisible) {
-                    visible = proj.inFront;
-                } else {
+                let visible = proj.inFront;
+                if (anchor) {
+                    // 只显示与光标所在标注"同一位置"的文本框（30px 内）
                     const a = projectLatLonToClient(anchor.lat, anchor.lon);
-                    visible = proj.inFront && Math.hypot(proj.x - a.x, proj.y - a.y) <= 30;
+                    visible = visible && Math.hypot(proj.x - a.x, proj.y - a.y) <= 30;
+                } else {
+                    visible = false;
                 }
                 rec.el.style.display = visible ? 'block' : 'none';
                 if (!visible) return;
@@ -1315,7 +1551,7 @@
             // 这里简化: 不清空额外标注，可下次再扩展。为了体验，会存储标注到drafts的扩展字段 (实际可新增store)
             // 为了满足要求，额外标注我们用 localStorage+账号? 更好: 存数据库的另一个store。快速实现标注存储
             const markersData = await loadMarkers(user.accountId);
-            if (markersData) markersData.forEach(m => addMarker(m.lat, m.lon, m.name));
+            if (markersData) markersData.forEach(m => addMarker(m.lat, m.lon, m.name, m.category || 'default', m.level));
             // 加载存档名称
             if (currentUser) {
                 const savedName = localStorage.getItem(`saveName_${currentUser.accountId}`);
@@ -1746,7 +1982,7 @@
             // 加载点标注（兼容老存档的 markers / 新存档的 markersData 两种字段名）
             clearMarkers();
             const archiveMarkers = archive.markersData || archive.markers || [];
-            archiveMarkers.forEach(m => addMarker(m.lat, m.lon, m.name, m.category || 'default'));
+            archiveMarkers.forEach(m => addMarker(m.lat, m.lon, m.name, m.category || 'default', m.level));
 
             // 加载文本框（带内容与尺寸）
             clearTextMarkers();
@@ -1779,7 +2015,8 @@
                 lat: m.lat,
                 lon: m.lon,
                 name: m.name,
-                category: m.category || 'default'
+                category: m.category || 'default',
+                level: normalizeLevel(m.level)
             }));
         }
         function serializeTextMarkers() {
@@ -2498,7 +2735,7 @@
                 if (drawingEnabled) {
                     saveToUndoStack();
                     isDrawing = true;
-                    drawOnCanvas(lat, lon, currentColor, brushSize, false);
+                    strokeSegment(null, { lat, lon }, currentColor, false, brushSize);
                     lastPos = { lat, lon };
                 } else if (fillEnabled) {
                     saveToUndoStack();
@@ -2507,7 +2744,7 @@
                 } else if (eraserEnabled) {
                     saveToUndoStack();
                     isDrawing = true;
-                    drawOnCanvas(lat, lon, '#000000', brushSize, true);
+                    strokeSegment(null, { lat, lon }, '#000000', true, brushSize);
                     lastPos = { lat, lon };
                 } else if (selectMode && isSelecting) {
                     const { x, y } = getPointerPos(e);
@@ -2598,13 +2835,9 @@
                     const result = getLatLonFromMouse({ clientX: x, clientY: y });
                     if (result && lastPos) {
                         const { lat, lon } = result;
-                        const steps = 5;
-                        for (let i = 1; i <= steps; i++) {
-                            const t = i / steps;
-                            const interpLat = lastPos.lat + (lat - lastPos.lat) * t;
-                            const interpLon = lastPos.lon + (lon - lastPos.lon) * t;
-                            drawOnCanvas(interpLat, interpLon, eraserEnabled ? '#000' : currentColor, brushSize, eraserEnabled);
-                        }
+                        // 用 strokeSegment 做跨 180° 与极区的自适应插值
+                        strokeSegment(lastPos, { lat, lon },
+                            eraserEnabled ? '#000' : currentColor, eraserEnabled, brushSize);
                         lastPos = { lat, lon };
                     }
                 }
@@ -3170,18 +3403,7 @@
                     const t = getTargetTextbox();
                     if (!t) { alert('请先聚焦一个文本框或将鼠标靠近绑定的标注'); return; }
                     const tid = (t.meta && t.meta.id) || t.el.dataset.id || '';
-                    const title = (t.meta && t.meta.title) || '文本明细';
-                    // 用 localStorage 临时传值到新窗口（旧逻辑保留，作为兜底）
-                    localStorage.setItem('textDetailHTML', t.el.innerHTML || '');
-                    localStorage.setItem('textDetailTitle', title);
-                    // 带上文本框 id 与标题，明细页保存时才能同步回来
-                    const sp = new URLSearchParams();
-                    if (tid) sp.set('id', tid);
-                    sp.set('title', title);
-                    if (currentUser) sp.set('accountId', currentUser.accountId);
-                    if (currentArchiveId) sp.set('archiveId', currentArchiveId);
-                    if (typeof window.__markChildWindowOpen === 'function') window.__markChildWindowOpen();
-                    window.open('text.html?' + sp.toString(), '_blank');
+                    openTextDetail(tid, t.el);
                 });
 
                 document.body.appendChild(menu);
