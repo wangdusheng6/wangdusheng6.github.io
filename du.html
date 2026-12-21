@@ -1,979 +1,424 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- 十三语标题自动匹配，和主站逻辑一致 -->
-  <title>笃笃猫 - 王笃生 个人主页</title>
-  <!-- 引入Tailwind CSS（和主站一致） -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- 引入Font Awesome图标（和主站一致，包含箭头、联系方式图标） -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <!-- 自定义Tailwind配置：复用液态玻璃颜色变量 -->
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            glass: {
-              primary: 'rgba(255, 255, 255, 0.15)',
-              border: 'rgba(255, 255, 255, 0.25)',
-            },
-          },
-          fontFamily: {
-            sans: ['sans-serif'],
-          },
-        }
-      }
-    }
-  </script>
-  <!-- 复用主站所有样式：液态玻璃、按钮、轮播、语言切换 -->
-  <style type="text/tailwindcss">
-    @layer utilities {
-      /* 液态玻璃核心样式（和主站完全一致） */
-      .lang-item:hover {
-        transform: scale(1.05);
-        border-color: rgba(255, 255, 255, 0.4);
-      }
-      .liquid-glass {
-        backdrop-filter: blur(12px) saturate(180%);
-        -webkit-backdrop-filter: blur(12px) saturate(180%);
-        background-color: theme('colors.glass.primary');
-        border: 1px solid theme('colors.glass.border');
-        box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
-        transition: all 0.4s ease-in-out;
-      }
-      .liquid-glass:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 12px 40px 0 rgba(31, 38, 135, 0.2);
-        border-color: rgba(255, 255, 255, 0.4);
-      }
-      .menu-bg-img {
-    /* 强制覆盖背景色，避免被 liquid-glass 遮挡 */
-    background-color: rgba(0, 0, 0, 0.7) !important;
-    /* 图片路径先保留，后面排查 */
-    background-image: url('/images/SoSoCat.png') !important;
-    background-size: cover !important;
-    background-position: center !important;
-    background-repeat: no-repeat !important;
-    /* 保证图片在最下层，遮罩在上层 */
-    background-blend-mode: overlay !important;
-    }
-      /* 导航项hover（和主站一致） */
-      .nav-item:hover {
-        transform: scale(1.05);
-        border-color: rgba(255, 255, 255, 0.4);
-      }
-      /* 背景遮罩（和主站一致） */
-      .bg-mask {
-        background: linear-gradient(135deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.4) 100%);
-      }
-      /* 隐藏文件上传原生按钮（主站复用） */
-      .file-input-hidden {
-        position: absolute;
-        top: 0;
-        left: 0;
-        opacity: 0;
-        width: 100%;
-        height: 100%;
-        cursor: pointer;
-      }
-      /* 按钮组样式（和主站一致） */
-      .buttons {
-        display: flex;
-        justify-content: center;
-        gap: 15px;
-        flex-wrap: wrap;
-        margin-top: 20px;
-      }
-      /* 基础按钮样式（和主站一致） */
-      .btn {
-        display: inline-block;
-        padding: 10px 20px;
-        border-radius: 12px;
-        text-decoration: none;
-        font-weight: bold;
-        font-size: 16px;
-        transition: all 0.3s ease;
-        border: 1px solid rgba(255, 255, 255, 0.6);
-      }
-      .btn.contact {
-        background: rgba(0, 0, 0, 0.8);
-        color: #fff;
-      }
-      .btn.files, .btn.ai-agent {
-        background: rgba(255, 255, 255, 0.6);
-        color: #000;
-      }
-      .btn:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
-      }
-      /* 轮播图核心样式（和主站一致，保证轮播功能正常） */
-      .slide-box {
-        position: relative;
-        width: 100%;
-        max-width: 800px;
-        margin: 0 auto;
-        overflow: hidden;
-        border-radius: 16px;
-      }
-      .slide-inner {
-        display: flex;
-        transition: transform 0.5s ease;
-        height: auto;
-      }
-      .slide-item {
-        flex: 0 0 100%;
-        width: 100%;
-      }
-      .slide-item img {
-        width: 100%;
-        height: auto;
-        display: block;
-        object-fit: cover;
-      }
-      .slide-btn {
-        position: absolute;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 48px;
-        height: 48px;
-        border: none;
-        border-radius: 50%;
-        background: rgba(0, 0, 0, 0.5);
-        color: #fff;
-        font-size: 20px;
-        cursor: pointer;
-        z-index: 10;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.3s ease;
-      }
-      .slide-btn:hover {
-        background: rgba(0, 0, 0, 0.8);
-        transform: translateY(-50%) scale(1.1);
-      }
-      .slide-prev {
-        left: 15px;
-      }
-      .slide-next {
-        right: 15px;
-      }
-      /* 个人信息卡片样式：贴合液态玻璃风格 */
-      .info-card {
-        backdrop-filter: blur(15px) saturate(180%);
-        -webkit-backdrop-filter: blur(15px) saturate(180%);
-        background-color: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 20px;
-        padding: 30px;
-        margin: 20px 0;
-      }
-      .info-item {
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        margin: 15px 0;
-        font-size: 18px;
-      }
-      .info-item i {
-        width: 24px;
-        text-align: center;
-        color: rgba(255, 255, 255, 0.9);
-      }
-    }
-  </style>
+  <meta name="description" content="万浓大帝笃笃猫的线上猫窝">
+  <meta name="theme-color" content="#ffffff">
+  <title>Portfolio of Wang Dusheng</title>
+  <link rel="stylesheet" href="du.css">
+  <script src="du.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/full.js" defer></script>
 </head>
-<!-- 背景图复用主站风格，可自行替换为喜欢的背景 -->
-<body class="min-h-screen w-full overflow-x-hidden font-sans text-white bg-cover bg-center bg-fixed" style="background-image: url('./images/background1.jpg');">
-  <!-- 背景遮罩（和主站一致，保证文字可读性） -->
-  <div class="fixed inset-0 z-0 bg-mask"></div>
 
-  <!-- 顶部Header：复用主站导航+三语切换，新增返回主站按钮 -->
-  <header class="fixed top-0 left-0 right-0 z-50 px-6 py-4">
-    <div class="liquid-glass rounded-2xl px-6 py-3 flex items-center justify-between mx-auto max-w-7xl">
-      <!-- 左侧标题：三语切换适配 -->
-      <h2 class="text-xl font-bold" data-i18n="headerTitle">笃笃猫 - 个人主页</h2>
+<body data-page="0">
+  <a class="skip-link" href="#home">跳到主要内容</a>
 
-      <!-- 右侧：导航+语言切换（和主站一致，新增返回主站） -->
-      <div class="relative flex items-center gap-3">
-        <!-- 大屏导航：返回主站+首页/关于/联系（和主站联动） -->
-        <nav class="hidden md:flex items-center gap-4">
-          <a href="index.html" class="liquid-glass nav-item rounded-xl px-4 py-2 transition-all" data-i18n="backHome">返回主站</a>
-          <a href="#home" class="liquid-glass nav-item rounded-xl px-4 py-2 transition-all" data-i18n="homeNav">个人简介</a>
-          <a href="#gallery" class="liquid-glass nav-item rounded-xl px-4 py-2 transition-all" data-i18n="galleryNav">作品展示</a>
-          <a href="#contact" class="liquid-glass nav-item rounded-xl px-4 py-2 transition-all" data-i18n="contactNav">联系方式</a>
-        </nav>
-        
+  <!-- 纸感毛边滤镜（用于作品卡片） -->
+  <svg class="svg-defs" aria-hidden="true">
+    <defs>
+      <filter id="paper-edge" x="-6%" y="-6%" width="112%" height="112%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035 0.05" numOctaves="3" seed="4" result="noise">
+        </feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="5" xChannelSelector="R" yChannelSelector="G">
+        </feDisplacementMap>
+      </filter>
+    </defs>
+  </svg>
 
-        <!-- 小屏：菜单按钮+语言按钮（和主站一致） -->
-        <div class="flex items-center gap-2">
-          <button id="mobile-nav-btn" class="liquid-glass rounded-xl px-4 py-2 md:hidden" data-i18n="navBtn">菜单</button>
-          <button id="lang-btn" class="liquid-glass rounded-xl px-4 py-2 flex items-center gap-2">
-            <i class="fas fa-language text-sm"></i>
-            <span id="current-lang-text" data-i18n="currentLang">zh</span>
-          </button>
-        </div>
-        
-
-        <!-- 语言切换列表（和主站一致，三语适配） -->
-        <div id="lang-list" class="menu-bg-img hidden absolute right-0 top-full mt-2 w-48 liquid-glass rounded-xl px-4 py-2 flex flex-col gap-2 z-60">
-          <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="zh-CN" data-i18n="langZh">zh 中文</div>
-          <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="en-US" data-i18n="langEn">en 英语</div>
-          <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="eo" data-i18n="langEo">eo 世界语</div>
-          <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="wanzong" data-i18n="langWan">wz 万综语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="fr-FR" data-i18n="langFr">fr 法语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="es-ES" data-i18n="langEs">es 西班牙语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="de-DE" data-i18n="langDe">de 德语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="ko-KR" data-i18n="langKo">ko 韩语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="ru-RU" data-i18n="langRu">ru 俄罗斯语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="bo-CN" data-i18n="langBo">bo 藏语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="uk-UA" data-i18n="langUk">uk 乌克兰语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="ar-SA" data-i18n="langAr">ar 阿拉伯语</div>
-  <div class="lang-item rounded-xl px-4 py-2 transition-all cursor-pointer" data-lang="hi-IN" data-i18n="langHi">hi 印地语</div>
-
-        </div>
-
-        <!-- 小屏导航列表（和主站一致） -->
-        <div id="mobile-nav-list" class="menu-bg-img hidden md:hidden absolute right-0 top-full mt-2 w-48 liquid-glass rounded-xl px-4 py-2 flex flex-col gap-2 z-60">
-          <a href="index.html" class="nav-item rounded-xl px-4 py-2 transition-all" data-i18n="backHome">返回主站</a>
-          <a href="#home" class="nav-item rounded-xl px-4 py-2 transition-all" data-i18n="homeNav">个人简介</a>
-          <a href"#gallery" class="nav-item rounded-xl px-4 py-2 transition-all" data-i18n="galleryNav">作品展示</a>
-          <a href="#contact" class="nav-item rounded-xl px-4 py-2 transition-all" data-i18n="contactNav">联系方式</a>
-        </div>
-      </div>
-    </div>
+  <header class="site-header">
+    <a class="brand" href="index.html">返回主页</a>
+    <button class="brand" id="lang-toggle" type="button" aria-label="切换繁体中文">繁</button>
   </header>
 
-  <!-- 主内容区：和主站间距一致，适配小屏 -->
-  <main class="relative z-20 w-full px-4 py-32 md:py-40 max-w-4xl mx-auto">
-    <!-- 1. 个人简介区 -->
-    <section id="home" class="liquid-glass rounded-2xl p-8 mb-12 text-center">
-      <h1 class="text-[clamp(2rem,5vw,3rem)] font-bold mb-6" data-i18n="nickname">笃笃猫 | duducat</h1>
-      <h2 class="text-[clamp(1.5rem,3vw,2rem)] font-semibold mb-8 opacity-90" data-i18n="realname">王笃生</h2>
-      <div class="info-card max-w-2xl mx-auto" data-i18n="intro">
-        大家好，我是笃笃猫（王笃生），来自江苏南京，性格开朗随和，喜欢探索新鲜事物，乐于交流和分享。日常专注于各类兴趣研究和实践，期待和志同道合的朋友一起交流成长！
+  <main class="portfolio">
+    <!-- 第一页：GitHub 个人主页模板（左：圆形水泡头像 + 个人信息；右：独立文字框）+ 字符鱼背景 -->
+    <section class="page page-home is-active" id="home" aria-label="首页">
+      <canvas id="fish-canvas" class="fish-canvas" aria-hidden="true"></canvas>
+
+      <div class="page-shell home-layout">
+        <aside class="profile-card">
+          <div class="bubble-stage">
+            <span class="bubble-ring" aria-hidden="true"></span>
+            <span class="bubble b1" aria-hidden="true"></span>
+            <span class="bubble b2" aria-hidden="true"></span>
+            <span class="bubble b3" aria-hidden="true"></span>
+            <span class="bubble b4" aria-hidden="true"></span>
+            <div class="portrait-bubble">
+              <!-- 头像轮播：照片列表在 du.js 顶部 PHOTOS 中修改 -->
+              <img class="avatar-slide is-active" src="images/photos/01.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/02.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/03.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/04.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/05.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/06.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/07.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/08.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/09.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/10.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/11.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/12.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/13.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/14.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/15.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/16.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/17.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/18.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/19.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/20.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/21.jpg" alt="王笃生的照片">
+              <img class="avatar-slide" src="images/photos/22.jpg" alt="王笃生的照片">
+            </div>
+          </div>
+          <h1 class="profile-name">王笃生</h1>
+          <p class="profile-sub">笃笃猫万浓大帝 DuDuCat the Great</p>
+          <p class="profile-bio">CS Student & Conlanger & Cat Emperor</p>
+          <dl class="profile-meta">
+            <div>
+              <dt>学校</dt>
+              <dd>香港浸会大学 Hong Kong Baptist University (HKBU)</dd>
+            </div>
+            <div>
+              <dt>专业</dt>
+              <dd>Computer Science, AI &amp; DMC</dd>
+            </div>
+            <div>
+              <dt>常做</dt>
+              <dd>AI Agent, LoRA fine tuning, Vibe Coding, Conlang, Language Learning</dd>
+            </div>
+            <div>
+              <dt>城市</dt>
+              <dd>香港 | 南京</dd>
+            </div>
+          </dl>
+        </aside>
+
+        <article class="readme-card">
+          <div class="readme-head"><span>README.md</span></div>
+          <div class="readme-body">
+            <!-- 左侧字符画：http(s) 下会从 images/profile.png 自动生成；file:// 下显示这份静态占位 -->
+            <pre class="ascii-art" id="ascii-art" aria-label="字符画头像">                   .:+==-.:................:::::::....                      
+            ....... .===:   .......... .-:....-------.                      
+             .  . . .:===:=------:::::.:-::------:::-:.                     
+            ....... .--=+-++==--===-----====-:::.....                       
+                   ..:-=+-+*+*++==++=---:::::-===-...                       
+            .. . :. . -=-=+++*###+=+=====-----:.:==:=-                      
+            =.-. .:   -:-+++*+++*#***==+=+*+-.... .:::                      
+            =-.-:..   --=++**+******#*+++=**+=-::.::::                      
+            =-:.:...  -=++***+++*+*****#**=-+*+===-===   ..:-=+             
+            *+-:....  +=++**++**###%%%%%###**+++++*::.  :++++++             
+            **+-:....:=-=++#***++=+*****+*#####***-. ...-*+++++             
+            ##*++=.::-..+*##%##***#***####%%%%%=#%* .=*#*******             
+            *##*++*-.-..=#%%%%%%*-+*##*==*%%#%*-*%+  %%#*###*#*             
+            -##***%#=::--#%%%%%%*==**+==-:-+.=#+-+-  ++++######             
+            -+%***%%#+:*#-%%%%%%=---=+++:..:..=+..:  :::-****##             
+            --+#**%%%#*--:=%%%%#+-.............*+::. ...:**=*##             
+            ---+**#@%%%#=...-:=--:....:.........#*+=--:..++-*%#             
+            :::-***@%%%%%+.    :..:....:.......-#******++*+=+##             
+            -:::+%+%@%%%%##.:=***=..:-:::-:::::=####*##***+=++*             
+            *-::-:.-%@@@#=+++*##%%#=--===::::.:**######*#*+++=-             
+            %*-:-:-:=+--=++**##%%%%###==--:...*#*##%#####***++=             
+            %%=:---:-.==++*####%%%%%###*#=...+###%%%####%*#*+++             
+            %%#-:.::-==+***###*#%%%%####%#*+*#%%%%%##*#%###****             
+            =+++=+-:-=***####**##%%%##%%##*#%%%%####**##*####**             
+            :=::.==+*****##%****#%%%%%%%#####%%#####*###*%%###*             
+             ...-+=++****##%#**###%%%%#%##%#%###**##*##**%#####             
+            ....++*****##%%%%*#####%###%%%%############***#%###             
+               .-######%%#+-=**####%####%%%#######*###**#-.*=:.             
+                .:***=-........:-*%%%%%%%########*####**#...:..             
+                           .:-**###%###%%%###########***#......             
+                                 ....:-##############***#:.....             
+                     .........::-:==-+%%%%%#%%##%####**##+:....             
+                ...:..............:=*%%%%%%%%#****#**++***:....             
+                  .:#*++=-::...::+##%*=:...                  ..             
+                 :=%#++*%%%%#**#%*=:.                         .             
+              .-*++*#*=+**#**+-.                             ..             
+            ...=+*==*+=***=      ....                      ....             
+            :::-====##***+=....:-=:.        .... ..............             </pre>
+            <div class="readme-stack">
+              <div class="stack-head"><span>wangdusheng6.github.io</span><i aria-hidden="true"></i></div>
+
+              <dl class="tech-stack">
+                <div>
+                  <dt>大学:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>香港浸会大学HKBU</dd>
+                </div>
+                <div>
+                  <dt>Exchange: (2026)</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>南洋理工大学NTU</dd>
+                </div>
+                <div>
+                  <dt>Grade:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>GPA 3.29/4，IELTS 6.5</dd>
+                </div>
+                <div>
+                  <dt>做过:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>RAG 知识库，知识图谱，三维 GIS</dd>
+                </div>
+              </dl>
+              <div class="stack-group"><span>语言</span><i aria-hidden="true"></i></div>
+              <dl class="tech-stack">
+                <div>
+                  <dt>语言学:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>比较语言学，语言学习，音韵学音系学，符号学（都是ConLang必备）</dd>
+                </div>
+                <div>
+                  <dt>日常语言:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>中文（普通话，南京话，广东话），英语>ω<，法语（un peu），世界语</dd>
+                </div>
+                <div>
+                  <dt>ConLang:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>Conlanger，万综语（Wanlon-Lesa）</dd>
+                </div>
+              </dl>
+              <div class="stack-group"><span>工具</span><i aria-hidden="true"></i></div>
+              <dl class="tech-stack">
+                <div>
+                  <dt>代码:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>Python，Java，JavaScript，HTML / CSS，SQL，C</dd>
+                </div>
+                <div>
+                  <dt>AI与数据:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>Neo4j，SQL，Ollama，Coze</dd>
+                </div>
+                <div>
+                  <dt>开发:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>Three.js，Cesium，GitHub，VS Code</dd>
+                </div>
+              </dl>
+              <div class="stack-group"><span>经历</span><i aria-hidden="true"></i></div>
+              <dl class="tech-stack">
+                <div>
+                  <dt>实习:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>南京电力科学研究院，天翼物联科技，AIA友邦保险</dd>
+                </div>
+                <div>
+                  <dt>校园:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd>上庄：陆港青年联合会AMHKY；心理急救队长MHFA</dd>
+                </div>
+              </dl>
+              <div class="stack-group"><span>联系</span><i aria-hidden="true"></i></div>
+              <dl class="tech-stack">
+                <div>
+                  <dt>邮箱:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd><a href="mailto:wangdusheng6@gmail.com">wangdusheng6@gmail.com</a></dd>
+                </div>
+                <div>
+                  <dt>GitHub:</dt><i class="leader" aria-hidden="true"></i>
+                  <dd><a href="https://github.com/wangdusheng6" target="_blank"
+                      rel="noopener noreferrer">github.com/wangdusheng6</a></dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
 
-    <!-- 2. 作品展示轮播区（复用主站轮播风格，可自行替换图片） -->
-    <section id="gallery" class="liquid-glass rounded-2xl p-8 mb-12 text-center">
-      <h2 class="text-[clamp(1.8rem,4vw,2.5rem)] font-bold mb-8" data-i18n="galleryTitle">作品展示</h2>
-      <div class="slide-box" id="slideDudu" group="3" style="aspect-ratio: 9/16; max-width: 720px;">
-        <div class="slide-inner" id="slideInnerDudu">
-          <div class="slide-item"><img src="./images/Wanlon-book4.png" alt="duducat-1" data-i18n="work1"></div>
-          <div class="slide-item"><img src="./images/Wanlon-book5.png" alt="duducat-2" data-i18n="work2"></div>
-          <div class="slide-item"><img src="./images/Wanlon-book6.png" alt="duducat-3" data-i18n="work3"></div>
-          <div class="slide-item"><img src="./images/Wanlon-book7.png" alt="duducat-4" data-i18n="work4"></div>
+    <!-- 第二页：黑底模板（左：橙色标题 + 点阵肖像；右：自我介绍 + Software Mastery） -->
+    <section class="page page-about" id="about" aria-label="关于我" aria-hidden="true">
+      <div class="page-shell about-layout">
+        <div class="about-left">
+          <p class="about-name">王笃生</p>
+          <div class="portrait-frame">
+            <!-- 人像轮播：照片列表在 du.js 顶部 PHOTOS 中修改；黑色圆圈由 CSS 叠加 -->
+            <img class="portrait-canvas is-active" src="images/photos/05.jpg" alt="王笃生的照片">
+            <img class="portrait-canvas" alt="王笃生的照片" aria-hidden="true">
+            <div class="dot-overlay" aria-hidden="true"></div>
+          </div>
         </div>
-        <button class="slide-btn slide-prev" onclick="changeSlide('slideDudu', -1)"><i class="fas fa-chevron-left"></i></button>
-        <button class="slide-btn slide-next" onclick="changeSlide('slideDudu', 1)"><i class="fas fa-chevron-right"></i></button>
-        <!-- 新增跳转按钮 -->
-         </div>
-        <div class="buttons mt-6">
-          <a href="wanlon-lesa/wanlon_home.html" class="btn ai-agent" title="" data-i18n="goWanlonBtn">前往万综语主页</a>
-        </div>
-      
+
+        <article class="about-copy">
+          <img class="about-crest" src="images/crest.png" alt="王笃生设计的个人徽章" title="个人徽章，IN WE DRE">
+          <h2>我是笃笃猫/^@^?</h2>
+          <p class="about-lead">写代码，造语言，也爪一些旁逸斜出的东西x</p>
+          <p class="about-text">当前>///<，在HKBU读CS，AI & DMC的double concentration，正在努力努力努力学习compu的知识 <br>还做过 AI
+              Agent、三维地图、数据可视化，以及一只带聊天功能的桌面猫宠</p>
+          <p class="about-text">曾在南京电力科学研究院写过电力市场政策爬虫，搭过知识图谱和RAG知识库
+            <br>在天翼物联接触AIoT平台，用Cesium和Three.js做三维GIS◕ω◕</p>
+          <p class="about-text">当过AMHKY的学术干事，MHFA的心理大队长，还有学校的Student Helper</p>
+          <div class="mastery">
+            <h3>常用工具ヽ (>∀<☆)ノ</h3>
+                <p>Python, Java, JavaScript, HTML, CSS, SQL, C
+                  <br>VS Code, GitHub, Neo4j, Ollama, Coze
+                  <br>Three.js, Cesium, Blender, QGIS, GIMP, Audacity
+                </p>
+          </div>
+        </article>
+      </div>
     </section>
 
-    <!-- 3. 联系方式区（核心信息：微信/QQ/电话，三语适配，图标可视化） -->
-    <section id="contact" class="liquid-glass rounded-2xl p-8 text-center">
-      <h2 class="text-[clamp(1.8rem,4vw,2.5rem)] font-bold mb-8" data-i18n="contactTitle">联系方式</h2>
-      <div class="info-card max-w-2xl mx-auto text-left">
-        <div class="info-item" data-i18n="location">
-          <i class="fas fa-map-marker-alt"></i>
-          <span>江苏 · 南京</span>
+    <!-- 第三页：万花筒 + 斜排纸感卡片（点击进入对应网站） -->
+    <section class="page page-gallery" id="gallery" aria-label="作品" aria-hidden="true">
+      <!-- 万花筒背景：使用 videos/kaleido.mp4（已裁掉原视频右下角 AI 水印区域） -->
+      <video id="kaleido-video" class="kaleidoscope-video" autoplay muted loop playsinline preload="auto"
+        poster="videos/kaleido-poster.jpg" aria-hidden="true">
+        <source src="videos/kaleido.mp4" type="video/mp4">
+      </video>
+      <div class="gallery-shade" aria-hidden="true"></div>
+
+      <aside class="gallery-panel" aria-label="作品集信息">
+
+        <div class="panel-head">
+          <p class="panel-kicker">WEBSITES / LINKS</p>
+          <p class="panel-status"><span aria-hidden="true"></span>PROJECT LINKS</p>
         </div>
-        <div class="info-item" data-i18n="wechat">
-          <i class="fab fa-weixin"></i>
-          <span>wds051018</span>
+        <div class="panel-main">
+          <br><br><br><br><br><br><br><br><br><br>
+
+          <p class="panel-alias">作品网站</p>
         </div>
-        <div class="info-item" data-i18n="qq">
-          <i class="fab fa-qq"></i>
-          <span>2073976595</span>
-        </div>
-        <div class="info-item" data-i18n="phone">
-          <i class="fas fa-phone-alt"></i>
-          <span>+86 17327715671</span>
-        </div>
+        <dl class="panel-meta">
+          <div>
+            <dt>万综语</dt>
+            <dd><a href="wanlon-lesa/wanlon_home.html">wanlon_home.html</a></dd>
+          </div>
+          <div>
+            <dt>万汉辞典</dt>
+            <dd><a href="wanlon-lesa/wanlon-lesa/index.html">wanlon-lesa/index.html</a></dd>
+          </div>
+          <div>
+            <dt>万浓猫机</dt>
+            <dd><a href="wanlon-lesa/AIagent.html">AIagent.html</a></dd>
+          </div>
+          <div>
+            <dt>豆豆桌宠</dt>
+            <dd><a href="https://github.com/wangdusheng6/sosocat_deskpet" target="_blank"
+                rel="noopener noreferrer">github.com/wangdusheng6/sosocat_deskpet</a></dd>
+          </div>
+          <div>
+            <dt>互动地图</dt>
+            <dd><a href="map/index.html">map/index.html</a></dd>
+          </div>
+          <div>
+            <dt>Crawlr</dt>
+            <dd><a href="crawlr/index.html">crawlr/index.html</a></dd>
+          </div>
+          <div>
+            <dt>学术嘉年华</dt>
+            <dd><a href="carnival/index.html">carnival/index.html</a></dd>
+          </div>
+        </dl>
+        <p class="panel-foot">WEBSITES / LINKS</p>
+      </aside>
+
+
+      <div class="gallery-art" aria-hidden="true">
+        <p class="gallery-art-top">PERSONAL PROJECTS<br>2026，HONG KONG</p>
+        <p class="gallery-art-bottom">WANG<br>DUSHENG<br>VISUAL<br>PRACTICE.</p>
       </div>
-      <!-- 返回主站按钮（和主站按钮风格一致） -->
-      <div class="buttons mt-8">
-        <a href="index.html" class="btn contact" data-i18n="backMainBtn">返回主站</a>
-        <a href="javascript:copyWechat()" class="btn files" data-i18n="copyWechatBtn">复制微信号</a>
+
+      <div class="page-shell gallery-layout">
+        <div class="project-stage" id="project-stage" aria-label="作品">
+          <a class="project-card" href="wanlon-lesa/wanlon_home.html">
+            <div class="project-image"><img src="images/Wanlon-book4.png" alt="万综语" loading="lazy"></div>
+            <div class="project-body">
+              <h3>Wanlon-Lesa 万综语</h3>
+              <p>我的Conlang与学习网站</p>
+            </div>
+          </a>
+          <a class="project-card" href="wanlon-lesa/wanlon-lesa/index.html">
+            <div class="project-image"><img src="images/Wanlon-book5.png" alt="万汉辞典" loading="lazy"></div>
+            <div class="project-body">
+              <h3>万汉辞典</h3>
+              <p>万综语的数字辞典</p>
+            </div>
+          </a>
+          <a class="project-card" href="wanlon-lesa/AIagent.html">
+            <div class="project-image"><img src="images/Wanlon-book6.png" alt="Wanlon-Ciraduro" loading="lazy"></div>
+            <div class="project-body">
+              <h3>Wanlon-Ciraduro</h3>
+              <p>万综语AI智能体</p>
+            </div>
+          </a>
+          <a class="project-card" href="https://github.com/wangdusheng6/sosocat_deskpet" target="_blank"
+            rel="noopener noreferrer">
+            <div class="project-image"><img src="images/SoSoCat.png" alt="SoSoCat 桌面宠物" loading="lazy"></div>
+            <div class="project-body">
+              <h3>SoSoCat 桌面宠物</h3>
+              <p>一只带聊天功能哒桌面猫</p>
+            </div>
+          </a>
+          <a class="project-card" href="map/index.html">
+            <!-- 换图：把 src 改成你的项目截图 -->
+            <div class="project-image"><img src="images/map.png" alt="互动地图" loading="lazy"></div>
+            <div class="project-body">
+              <h3>互动地图</h3>
+              <p>三维地图与数据可视化</p>
+            </div>
+          </a>
+          <a class="project-card" href="crawlr/index.html">
+            <div class="project-image"><img src="images/crawlr.png" alt="Crawlr" loading="lazy"></div>
+            <div class="project-body">
+              <h3>Crawlr</h3>
+              <p>地图探索 Web 实验</p>
+            </div>
+          </a>
+          <a class="project-card" href="carnival/index.html">
+            <div class="project-image"><img src="images/carnival.png" alt="学术嘉年华" loading="lazy"></div>
+            <div class="project-body">
+              <h3>学术嘉年华</h3>
+              <p>交换、实习与求职经验分享平台</p>
+            </div>
+          </a>
+        </div>
       </div>
     </section>
   </main>
 
-  <!-- 底部版权：三语适配，和主站风格一致 -->
-  <footer class="relative z-20 text-center text-gray-300 text-sm pb-8" data-i18n="copyright">
-    喵喵哒咪咪哒咪喵哒咕嘟哒
-  </footer>
-
-  <!-- 核心JS：复用主站所有功能（三语切换+轮播+移动端导航+复制微信） -->
+  <nav class="page-dots" aria-label="分页">
+    <button type="button" data-go="0" class="is-active" aria-label="第一页"></button>
+    <button type="button" data-go="1" aria-label="第二页"></button>
+    <button type="button" data-go="2" aria-label="第三页"></button>
+  </nav>
+  <button class="page-next" id="page-next" type="button" aria-label="下一页"><span aria-hidden="true"></span></button>
   <script>
-    // 三语配置对象：个人主页专属文案，和主站格式一致
-    const langConfig = {
-  'zh-CN': {
-    headerTitle: '笃笃猫 - 个人主页',
-    navBtn: '菜单',
-    backHome: '返回主站',
-    homeNav: '个人简介',
-    galleryNav: '作品展示',
-    contactNav: '联系方式',
-    nickname: '笃笃猫 | Duducat',
-    realname: '王笃生',
-    intro: '大家好，我是笃笃猫（王笃生），来自江苏南京，性格开朗随和，喜欢探索新鲜事物，乐于交流和分享。日常专注于各类兴趣研究和实践，期待和志同道合的朋友一起交流成长！',
-    galleryTitle: '作品展示',
-    work1: '作品1',
-    work2: '作品2',
-    work3: '作品3',
-    work4: '作品4',
-    contactTitle: '联系方式',
-    location: '江苏 · 南京',
-    wechat: '微信：wds051018',
-    qq: 'QQ：2073976595',
-    phone: '电话：+86 17327715671',
-    goWanlonBtn: '前往万综语主页',
-    backMainBtn: '返回主站',
-    copyWechatBtn: '复制微信号',
-    // 修正：语言选项全部用中文显示
-    langZh: 'zh 中文',
-    langEn: 'en 英语',
-    langEo: 'eo 世界语',
-    langWan: 'wz 万综语',
-    langFr: 'fr 法语',    // 去掉多余的「语」字
-    langEs: 'es 西班牙语',
-    langDe: 'de 德语',
-    langKo: 'ko 韩语',
-    langRu: 'ru 俄语',
-    langBo: 'bo 藏语',
-    langUk: 'uk 乌克兰语',
-    langAr: 'ar 阿拉伯语',
-    langHi: 'hi 印地语',
-    // 修正：Footer替换成猫叫（中文风格）
-    copyright: '喵喵哒咪咪哒咪喵哒咕嘟哒',
-    currentLang: 'zh',
-    copyTip: '微信号复制成功！'
-  },
-  'en-US': {
-    headerTitle: 'Duducat - Personal Homepage',
-    navBtn: 'Menu',
-    backHome: 'Back to Main',
-    homeNav: 'About Me',
-    galleryNav: 'Works',
-    contactNav: 'Contact',
-    nickname: 'Duducat',
-    realname: 'Wang Dusheng',
-    intro: 'Hello, I am Duducat (Wang Dusheng), from Nanjing, Jiangsu. I am cheerful and easy-going, fond of exploring new things, and willing to communicate and share. I focus on various interest research and practice in daily life, and look forward to communicating and growing with like-minded friends!',
-    galleryTitle: 'My Works',
-    work1: 'Work 1',
-    work2: 'Work 2',
-    work3: 'Work 3',
-    work4: 'Work 4',
-    contactTitle: 'Contact Me',
-    location: 'Nanjing, Jiangsu',
-    wechat: 'WeChat：wds051018',
-    qq: 'QQ：2073976595',
-    phone: 'Phone：+86 17327715671',
-    goWanlonBtn: 'Go to Wanlon Homepage',
-    backMainBtn: 'Back to Main',
-    copyWechatBtn: 'Copy WeChat',
-    // 修正：语言选项全部用英语显示
-    langZh: 'zh Chinese',
-    langEn: 'en English',
-    langEo: 'eo Esperanto',
-    langWan: 'wz Wanlonese',
-    langFr: 'fr French',    // 英语表述「法语」
-    langEs: 'es Spanish',
-    langDe: 'es German',
-    langKo: 'ko Korean',
-    langRu: 'ru Russian',
-    langBo: 'bo Tibetan',
-    langUk: 'uk Ukrainian',
-    langAr: 'ar Arabic',
-    langHi: 'hi Hindi',
-    // 修正：Footer替换成猫叫（英语风格）
-    copyright: 'meow meow meow meow meow',
-    currentLang: 'en',
-    copyTip: 'WeChat copied successfully!'
-  },
-  'eo': {
-    headerTitle: 'Duducat - Persona Paĝeto',
-    navBtn: 'Menuo',
-    backHome: 'Reen al Ĉefpaĝo',
-    homeNav: 'Pri Mi',
-    galleryNav: 'Opusoj',
-    contactNav: 'Kontakto',
-    nickname: 'Duducat',
-    realname: 'Wang Dusheng',
-    intro: 'Saluton, mi estas Duducat (Wang Dusheng), de Nankino, Jiangsu. Mi estas ĝoja kaj facila, ŝatas esplori novajn aferojn, kaj volas komuniki kaj dividi. Mi koncentras min al diversaj interesaj esploroj kaj praktikoj en la ĉiutago, kaj esperas komuniki kaj kreski kun sintemaj amikoj!',
-    galleryTitle: 'Miaj Opusoj',
-    work1: 'Opuso 1',
-    work2: 'Opuso 2',
-    work3: 'Opuso 3',
-    work4: 'Opuso 4',
-    contactTitle: 'Kontaktu Min',
-    location: 'Nankino, Jiangsu',
-    wechat: 'WeChat：wds051018',
-    qq: 'QQ：2073976595',
-    phone: 'Telefono：+86 17327715671',
-    goWanlonBtn: 'Iri al Wanlon Ĉefpaĝo',
-    backMainBtn: 'Reen al Ĉefpaĝo',
-    copyWechatBtn: 'Kopii WeChat',
-    // 修正：语言选项全部用世界语显示
-    langZh: 'zh Ĉina',
-    langEn: 'en Angla',
-    langEo: 'eo Esperanto',
-    langWan: 'wz Wanlonana',
-    langFr: 'fr Franca',    // 世界语表述「法语」
-    langEs: 'es Espana',
-    langDe: 'de Germana',
-    langKo: 'ko Koreana',
-    langRu: 'ru Russa',
-    langBo: 'bo Tibeta',
-    langUk: 'uk Ukraina',
-    langAr: 'ar Araba',
-    langHi: 'hi Hindi',
-    // 修正：Footer替换成猫叫（世界语风格）
-    copyright: 'miau miau miau miau miau',
-    currentLang: 'eo',
-    copyTip: 'WeChat kopiita sukcese!'
-  },
-  'wanzong': {
-    headerTitle: 'DuDuCass - Caspa',
-    navBtn: 'Dizcart',
-    backHome: 'Dorev la chelavapa',
-    homeNav: 'Cor Efos',
-    galleryNav: 'Câgar Seafcja',
-    contactNav: 'Cointacseum',
-    nickname: 'DuDuCass',
-    realname: 'Waun Dusheun',
-    intro: 'Honon, je si DuDuCass, per Nanjiun, Jiaunsu. Je aim nouval de scasir!',
-    galleryTitle: 'Câgar',
-    work1: 'Câgar 1',
-    work2: 'Câgar 2',
-    work3: 'Câgar 3',
-    work4: 'Câgar 4',
-    contactTitle: 'Cointacseum',
-    location: 'Nanjiun, Jiaunsu',
-    wechat: 'Wechat: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: 'Telefono: +86 17327715671',
-    goWanlonBtn: 'Ya Wanlon-pa',
-    backMainBtn: 'Dorev la chelavapa',
-    copyWechatBtn: 'Exisic la Wechat numerlo',
-    // 修正：语言选项全部用万综语显示
-    langZh: 'zh Zogia-lesa',
-    langEn: 'en Inglia-lesa',
-    langEo: 'eo Esperanto',
-    langWan: 'wz Wanlon-lesa',
-    langFr: 'fr Fransia-lesa',    // 万综语表述「法语」
-    langEs: 'es Esbania-lesa',
-    langDe: 'de Dechemania-lesa',
-    langKo: 'ko Goria-lesa',
-    langRu: 'ru Rushia-lesa',
-    langBo: 'bo Bod-lesa',
-    langUk: 'uk Arabia-lesa',
-    langHi: 'hi Hindia-lesa',
-    // 修正：Footer替换成猫叫（万综语风格）
-    copyright: 'Miao Miao Miao Miao Miao',
-    currentLang: 'wz',
-    copyTip: 'Exisic ual la Wechat numerlo!!!'
-  },
-  'fr-FR': {
-    headerTitle: 'Duducat - Page personnelle',
-    navBtn: 'Menu',
-    backHome: 'Retour à l’accueil',
-    homeNav: 'À propos',
-    galleryNav: 'Œuvres',
-    contactNav: 'Contact',
-    nickname: 'Duducat',
-    realname: 'Wang Dusheng',
-    intro: 'Bonjour, je suis Duducat (Wang Dusheng) de Nanjing. Je suis ouvert, curieux et aime échanger avec des personnes partagant les mêmes centres d’intérêt.',
-    galleryTitle: 'Mes œuvres',
-    work1: 'Œuvre 1',
-    work2: 'Œuvre 2',
-    work3: 'Œuvre 3',
-    work4: 'Œuvre 4',
-    contactTitle: 'Contact',
-    location: 'Nanjing, Jiangsu',
-    wechat: 'WeChat : wds051018',
-    qq: 'QQ : 2073976595',
-    phone: 'Tél : +86 17327715671',
-    goWanlonBtn: 'Aller à Wanlon',
-    backMainBtn: 'Retour à l’accueil',
-    copyWechatBtn: 'Copier WeChat',
-    // 修正：语言选项全部用法语显示
-    langZh: 'zh Chinois',
-    langEn: 'en Anglais',
-    langEo: 'eo Espéranto',
-    langWan: 'wz Wanlonais',
-    langFr: 'fr Français',  // 法语表述「法语」
-    langEs: 'es Espagnol',
-    langDe: 'de Allemand',
-    langKo: 'ko Coréen',
-    langRu: 'ru Russe',
-    langBo: 'bo Tibetain',
-    langUk: 'uk Ukrainien',
-    langAr: 'ar Arabe',
-    langHi: 'hi Hindi',
-    // 修正：Footer替换成猫叫（法语风格）
-    copyright: 'miau miau miau miau miau',
-    currentLang: 'fr',
-    copyTip: 'WeChat copié !'
-  },
-  'es-ES': {
-    headerTitle: 'Duducat - Página personal',
-    navBtn: 'Menú',
-    backHome: 'Volver al inicio',
-    homeNav: 'Sobre mí',
-    galleryNav: 'Trabajos',
-    contactNav: 'Contacto',
-    nickname: 'Duducat',
-    realname: 'Wang Dusheng',
-    intro: 'Hola, soy Duducat (Wang Dusheng) de Nanjing. Abierto, curioso y me gusta compartir e intercambiar ideas.',
-    galleryTitle: 'Mis trabajos',
-    work1: 'Trabajo 1',
-    work2: 'Trabajo 2',
-    work3: 'Trabajo 3',
-    work4: 'Trabajo 4',
-    contactTitle: 'Contacto',
-    location: 'Nanjing, Jiangsu',
-    wechat: 'WeChat: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: 'Tel: +86 17327715671',
-    goWanlonBtn: 'Ir a Wanlon',
-    backMainBtn: 'Volver al inicio',
-    copyWechatBtn: 'Copiar WeChat',
-    // 修正：语言选项全部用西班牙语显示
-    langZh: 'zh Chino',
-    langEn: 'en Inglés',
-    langEo: 'eo Esperanto',
-    langWan: 'wz Wanlonés',
-    langFr: 'fr Francés',   // 西班牙语表述「法语」
-    langEs: 'es Español',
-    langDe: 'de Alemán',
-    langKo: 'ko Coreano',
-    langRu: 'ru Ruso',
-    langBo: 'bo Tibetano',
-    langUk: 'uk Ucraniano',
-    langAr: 'ar Árabe',
-    langHi: 'hi Hindi',
-    // 修正：Footer替换成猫叫（西班牙语风格）
-    copyright: 'miau miau miau miau miau',
-    currentLang: 'es',
-    copyTip: 'WeChat copiado!'
-  },
-  'de-DE': {
-    headerTitle: 'Duducat - Persönliche Seite',
-    navBtn: 'Menü',
-    backHome: 'Zurück zur Startseite',
-    homeNav: 'Über mich',
-    galleryNav: 'Werke',
-    contactNav: 'Kontakt',
-    nickname: 'Duducat',
-    realname: 'Wang Dusheng',
-    intro: 'Hallo, ich bin Duducat aus Nanjing. Ich bin aufgeschlossen, neugierig und mag es, mich auszutauschen.',
-    galleryTitle: 'Meine Werke',
-    work1: 'Werk 1',
-    work2: 'Werk 2',
-    work3: 'Werk 3',
-    work4: 'Werk 4',
-    contactTitle: 'Kontakt',
-    location: 'Nanjing, Jiangsu',
-    wechat: 'WeChat: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: 'Tel: +86 17327715671',
-    goWanlonBtn: 'Zu Wanlon',
-    backMainBtn: 'Zur Startseite',
-    copyWechatBtn: 'WeChat kopieren',
-    // 修正：语言选项全部用德语显示
-    langZh: 'zh Chinesisch',
-    langEn: 'en Englisch',
-    langEo: 'eo Esperanto',
-    langWan: 'wz Wanlonisch',
-    langFr: 'fr Französisch', // 德语表述「法语」
-    langEs: 'es Spanisch',
-    langDe: 'de Deutsch',
-    langKo: 'ko Koreanisch',
-    langRu: 'ru Russisch',
-    langBo: 'bo Tibetisch',
-    langUk: 'uk Ukrainisch',
-    langAr: 'ar Arabisch',
-    langHi: 'hi Hindi',
-    // 修正：Footer替换成猫叫（德语风格）
-    copyright: 'miau miau miau miau miau',
-    currentLang: 'de',
-    copyTip: 'WeChat kopiert!'
-  },
-  'ko-KR': {
-    headerTitle: '두두캣 - 개인 홈페이지',
-    navBtn: '메뉴',
-    backHome: '메인으로',
-    homeNav: '자기소개',
-    galleryNav: '작품',
-    contactNav: '연락처',
-    nickname: '두두캣',
-    realname: '왕두생',
-    intro: '안녕하세요. 저는 두두캣입니다. 밝고 새로운 것을 좋아하며 소통하는 것을 즐깁니다.',
-    galleryTitle: '작품 모음',
-    work1: '작품 1',
-    work2: '작품 2',
-    work3: '작품 3',
-    work4: '작품 4',
-    contactTitle: '연락처',
-    location: '난징, 장쑤',
-    wechat: '위챗: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: '전화: +86 17327715671',
-    goWanlonBtn: '완룬으로 가기',
-    backMainBtn: '메인으로',
-    copyWechatBtn: '위챗 복사',
-    // 修正：语言选项全部用韩语显示
-    langZh: 'zh 중국어',
-    langEn: 'en 영어',
-    langEo: 'eo 에스페란토',
-    langWan: 'wz 완론어 ',
-    langFr: 'fr 프랑스어',   // 韩语表述「法语」
-    langEs: 'es 스페인어',
-    langDe: 'de 독일어',
-    langKo: 'ko 한국어',
-    langRu: 'ru 러시아어',
-    langBo: 'bo 티베트어',
-    langUk: 'uk 우크라이나어',
-    langAr: 'ar 아랍어',
-    langHi: 'hi 힌디어',
-    // 修正：Footer替换成猫叫（韩语风格）
-    copyright: '야옹 야옹 야옹 야옹 야옹',
-    currentLang: 'ko',
-    copyTip: '위챗 복사 완료!'
-  },
-  'ru-RU': {
-    headerTitle: 'Дудукат - Личная страница',
-    navBtn: 'Меню',
-    backHome: 'На главную',
-    homeNav: 'Обо мне',
-    galleryNav: 'Работы',
-    contactNav: 'Контакты',
-    nickname: 'Дудукат',
-    realname: 'Ван Душэн',
-    intro: 'Здравствуйте, я Дудукат из Нанкина. Люблю изучать новое и общаться с интересными людьми.',
-    galleryTitle: 'Мои работы',
-    work1: 'Работа 1',
-    work2: 'Работа 2',
-    work3: 'Работа 3',
-    work4: 'Работа 4',
-    contactTitle: 'Контакты',
-    location: 'Нанкин, Цзянсу',
-    wechat: 'WeChat: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: 'Тел: +86 17327715671',
-    goWanlonBtn: 'Перейти в Wanlon',
-    backMainBtn: 'На главную',
-    copyWechatBtn: 'Скопировать WeChat',
-    // 修正：语言选项全部用俄语显示
-    langZh: 'zh Китайский',
-    langEn: 'en Английский',
-    langEo: 'eo Эсперанто',
-    langWan: 'wz Ванлонский',
-    langFr: 'fr Французский', // 俄语表述「法语」
-    langEs: 'es Испанский',
-    langDe: 'de Немецкий',
-    langKo: 'ko Корейский',
-    langRu: 'ru Русский',
-    langBo: 'bo Тибетский',
-    langUk: 'uk Украинский',
-    langAr: 'ar Арабский',
-    langHi: 'hi Хинди',
-    // 修正：Footer替换成猫叫（俄语风格）
-    copyright: 'мяу мяу мяу мяу мяу',
-    currentLang: 'ru',
-    copyTip: 'WeChat скопирован!'
-  },
-  'bo-CN': {
-    headerTitle: 'དུ་དུ་ཀེཊ། རང་ཉིད་ཡིག་སྒྲིག',
-    navBtn: 'མེ་ནུ།',
-    backHome: 'གཙོ་སྟེང་ལ་ལོག',
-    homeNav: 'ངའི་སྐོར་ལ',
-    galleryNav: 'ལས་འགྲུབ',
-    contactNav: 'འབྲེལ་ཐག',
-    nickname: 'དུ་དུ་ཀེཊ',
-    realname: 'ཝང་ཏུ་ཤེང',
-    intro: 'ང་ནི་དུ་དུ་ཀེཊ། གསར་དོན་བཙུགས་པ་དང་འབྲེལ་བཤེར་བ་ལ་དགའ་པོ་ཡོད།',
-    galleryTitle: 'ལས་འགྲུབ་ཚོགས',
-    work1: 'ལས་འགྲུབ ༡',
-    work2: 'ལས་འགྲུབ ༢',
-    work3: 'ལས་འགྲུབ ༣',
-    work4: 'ལས་འགྲུབ ༤',
-    contactTitle: 'འབྲེལ་ཐག',
-    location: 'ནན་ཅིང་ ཅང་སུ།',
-    wechat: 'ཝེ་ཅཏ: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: 'གཏམ་ཕྲིན: +86 17327715671',
-    goWanlonBtn: 'ཝན་ལོན་ལ་འགྲོ',
-    backMainBtn: 'གཙོ་སྟེང་ལ་ལོག',
-    copyWechatBtn: 'ཝེ་ཅཏ་སྐྱེལ་བཤུས',
-    // 修正：语言选项全部用藏语显示
-    langZh: 'zh རྫོང་ཁུལ་གྱི་ཡིག་',
-    langEn: 'en ཨིན་རྒྱལ་ཡིག་',
-    langEo: 'eo ཨེས་པེ་རན་ཐོ་',
-    langWan: 'wz ཝན་ལོན་ཡིག་',
-    langFr: 'fr ཕྲོན་ཅོས་ཡིག་', // 藏语表述「法语」
-    langEs: 'es ཨེས་པ་ནི་སྐྱེས་ཡིག་',
-    langDe: 'de ཏེ་འུཌ་ཡིག་',
-    langKo: 'ko ཀོ་རེ་སི་ཡིག་',
-    langRu: 'ru རུ་སི་ཡིག་',
-    langBo: 'bo བོད་ཡིག་',
-    langUk: 'uk ཨུ་ཀྐྲའི་ཡིག་',
-    langAr: 'ar ཨ་རབ་ཡིག་',
-    langHi: 'hi ཧིན་ཌི་ཡིག་',
-    // 修正：Footer替换成猫叫（藏语风格）
-    copyright: 'མིག་མོ་ད་མིག་མོ་ད་མིག་མོ་ད་གུ་དུ་ད་',
-    currentLang: 'bo',
-    copyTip: 'ཝེ་ཅཏ་སྐྱེལ་བཤུས་ཐུབ།'
-  },
-  'uk-UA': {
-    headerTitle: 'Дудукат - Особиста сторінка',
-    navBtn: 'Меню',
-    backHome: 'На головну',
-    homeNav: 'Про мене',
-    galleryNav: 'Роботи',
-    contactNav: 'Контакти',
-    nickname: 'Дудукат',
-    realname: 'Ван Душен',
-    intro: 'Вітаю! Я Дудукат з Нанкіна. Люблю вивчати нове та спілкуватися з різними людьми.',
-    galleryTitle: 'Мої роботи',
-    work1: 'Робота 1',
-    work2: 'Робота 2',
-    work3: 'Робота 3',
-    work4: 'Робота 4',
-    contactTitle: 'Контакти',
-    location: 'Нанкін, Цзянсу',
-    wechat: 'WeChat: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: 'Тел: +86 17327715671',
-    goWanlonBtn: 'До Wanlon',
-    backMainBtn: 'На головну',
-    copyWechatBtn: 'Скопіювати WeChat',
-    // 修正：语言选项全部用乌克兰语显示
-    langZh: 'zh Китайська',
-    langEn: 'en Англійська',
-    langEo: 'eo Есперанто',
-    langWan: 'wz Ванцзюнью',
-    langFr: 'fr Французька', // 乌克兰语表述「法语」
-    langEs: 'es Іспанська',
-    langDe: 'de Німецька',
-    langKo: 'ko Корейська',
-    langRu: 'ru Російська',
-    langBo: 'bo Тибетська',
-    langUk: 'uk Українська',
-    langAr: 'ar Арабська',
-    langHi: 'hi Хінді',
-    // 修正：Footer替换成猫叫（乌克兰语风格）
-    copyright: 'няу няу няу няу няу',
-    currentLang: 'uk',
-    copyTip: 'WeChat скопійовано!'
-  },
-  'ar-SA': {
-    headerTitle: 'دودوكات - الصفحة الشخصية',
-    navBtn: 'القائمة',
-    backHome: 'العودة للرئيسية',
-    homeNav: 'عني',
-    galleryNav: 'الأعمال',
-    contactNav: 'اتصل',
-    nickname: 'دودوكات',
-    realname: 'وان دوشين',
-    intro: 'مرحباً، أنا دودوكات من نانجينغ. أستكشف الأشياء الجديدة وأحب التواصل مع الآخرين.',
-    galleryTitle: 'أعمالي',
-    work1: 'عمل 1',
-    work2: 'عمل 2',
-    work3: 'عمل 3',
-    work4: 'عمل 4',
-    contactTitle: 'اتصل بي',
-    location: 'نانجينغ، جيانغسو',
-    wechat: 'ويتشات: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: 'هاتف: +86 17327715671',
-    goWanlonBtn: 'الذهاب إلى وانلون',
-    backMainBtn: 'العودة للرئيسية',
-    copyWechatBtn: 'نسخ ويتشات',
-    // 修正：语言选项全部用阿拉伯语显示
-    langZh: 'zh الصينية',
-    langEn: 'en الإنجليزية',
-    langEo: 'eo الإسپرانتو',
-    langWan: 'wz وانلوني',
-    langFr: 'fr الفرنسية',  // 阿拉伯语表述「法语」
-    langEs: 'es الإسبانية',
-    langDe: 'de الألمانية',
-    langKo: 'ko الكورية',
-    langRu: 'ru الروسية',
-    langBo: 'bo التبتية',
-    langUk: 'uk الأوكرانية',
-    langAr: 'ar العربية',
-    langHi: 'hi الهندية',
-    // 修正：Footer替换成猫叫（阿拉伯语风格）
-    copyright: 'مياو مياو مياو مياو مياو',
-    currentLang: 'ar',
-    copyTip: 'تم نسخ الويتشات!'
-  },
-  'hi-IN': {
-    headerTitle: 'दुदुकैट - व्यक्तिगत पृष्ठ',
-    navBtn: 'मेनू',
-    backHome: 'मुख्य पृष्ठ पर वापस',
-    homeNav: 'मेरे बारे में',
-    galleryNav: 'कार्य',
-    contactNav: 'संपर्क',
-    nickname: 'दुदुकैट',
-    realname: 'वांग दुशेंग',
-    intro: 'नमस्ते, मैं दुदुकैट हूं। नई चीजें खोजना और लोगों से बातचीत करना पसंद करता हूं।',
-    galleryTitle: 'मेरे कार्य',
-    work1: 'कार्य 1',
-    work2: 'कार्य 2',
-    work3: 'कार्य 3',
-    work4: 'कार्य 4',
-    contactTitle: 'संपर्क करें',
-    location: 'नानजिंग, जियांगसू',
-    wechat: 'वेचैट: wds051018',
-    qq: 'QQ: 2073976595',
-    phone: 'फोन: +86 17327715671',
-    goWanlonBtn: 'वानलोन पर जाएं',
-    backMainBtn: 'मुख्य पृष्ठ पर वापस',
-    copyWechatBtn: 'वेचैट कॉपी करें',
-    // 修正：语言选项全部用印地语显示
-    langZh: 'zh चीनी',
-    langEn: 'en अंग्रेजी',
-    langEo: 'eo एस्पेरांतो',
-    langWan: 'wz वान्लोनीज़',
-    langFr: 'fr फ्रेंच',     // 印地语表述「法语」
-    langEs: 'es स्पेनिश',
-    langDe: 'de जर्मन',
-    langKo: 'ko कोरियाई',
-    langRu: 'ru रूसी',
-    langBo: 'bo तिब्बती',
-    langUk: 'uk यूक्रेनियाई',
-    langAr: 'ar अरबी',
-    langHi: 'hi हिंदी',
-    // 修正：Footer替换成猫叫（印地语风格）
-    copyright: 'म्याऊ म्याऊ म्याऊ म्याऊ म्याऊ',
-    currentLang: 'hi',
-    copyTip: 'वेचैट कॉपी हो गया!'
+document.addEventListener('DOMContentLoaded', function () {
+  const btn = document.getElementById('lang-toggle');
+  if (!btn || typeof OpenCC === 'undefined') return;
+
+  const toHK = OpenCC.Converter({ from: 'cn', to: 'hk' });
+  const skipTags = new Set(['SCRIPT', 'STYLE', 'CANVAS', 'VIDEO', 'SVG', 'PRE']);
+
+  const original = new WeakMap();
+  let current = localStorage.getItem('lang') || 'cn';
+
+  function collectTextNodes() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+        if (skipTags.has(parent.tagName)) return NodeFilter.FILTER_REJECT;
+        if (parent.closest('#lang-toggle')) return NodeFilter.FILTER_REJECT;
+        if (!node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    return nodes;
   }
 
-    };
+  function apply(lang) {
+    current = lang;
+    localStorage.setItem('lang', lang);
+    document.documentElement.lang = lang === 'hk' ? 'zh-hk' : 'zh-CN';
+    collectTextNodes().forEach(node => {
+      if (!original.has(node)) original.set(node, node.nodeValue);
+      const src = original.get(node);
+      node.nodeValue = lang === 'hk' ? toHK(src) : src;
+    });
+    btn.textContent = lang === 'hk' ? '簡' : '繁';
+    btn.setAttribute('aria-label', lang === 'hk' ? '切换简体中文' : '切换繁体中文');
+  }
 
-    // 全局变量（和主站一致）
-    let currentLang = document.documentElement.lang;
-    const bgContainer = document.querySelector('body');
-    const mobileNavBtn = document.getElementById('mobile-nav-btn');
-    const mobileNavList = document.getElementById('mobile-nav-list');
-    const langBtn = document.getElementById('lang-btn');
-    const langList = document.getElementById('lang-list');
+  btn.addEventListener('click', () => apply(current === 'hk' ? 'cn' : 'hk'));
 
-    // 1. 多语渲染（和主站一致）
-    function renderI18n(lang) {
-      document.querySelectorAll('[data-i18n]').forEach(el => {
-        const key = el.getAttribute('data-i18n');
-        el.textContent = langConfig[lang][key];
-      });
-      document.querySelectorAll('[data-i18n-title]').forEach(el => {
-    const key = el.getAttribute('data-i18n-title');
-    el.title = langConfig[lang][key];
-  });
-      document.documentElement.lang = lang;
-      const titleMap = {
-        'zh-CN': '笃笃猫 - 王笃生 个人主页',
-        'en-US': 'Duducat - Wang Dusheng Personal Homepage',
-        'eo': 'Duducat - Wang Dusheng Persona Paĝeto',  
-        'wz': 'DuDuCass - Waun Dusheun Ingual Pa',
-        'fr-FR': 'Duducat - Page personnelle',
-        'es-ES': 'Duducat - Página personal',
-        'de-DE': 'Duducat - Persönliche Seite',
-        'ko-KR': '두두캣 - 개인 홈페이지',
-        'ru-RU': 'Дудукат - Личная страница',
-        'bo-CN': 'དུ་དུ་ཀེཊ། རང་ཉིད་ཡིག་སྒྲིག',
-        'uk-UA': 'Дудукат - Особиста сторінка',
-        'ar-SA': 'دودوكات - الصفحة الشخصية',
-        'hi-IN': 'दुदुकैट - व्यक्तिगत पृष्ठ'
-
-      };
-      document.title = titleMap[lang];
-    }
-
-    // 2. 移动端导航（和主站一致，解决点击冲突）
-    function initMobileNav() {
-      mobileNavBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        mobileNavList.classList.toggle('hidden');
-        langList.classList.add('hidden');
-      });
-      document.querySelectorAll('#mobile-nav-list a').forEach(link => {
-        link.addEventListener('click', () => mobileNavList.classList.add('hidden'));
-      });
-      document.addEventListener('click', (e) => {
-        if (!mobileNavBtn.contains(e.target) && !mobileNavList.contains(e.target)) {
-          mobileNavList.classList.add('hidden');
-        }
-      });
-    }
-
-    // 3. 三语切换（和主站一致）
-    function initLangSwitch() {
-      langBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        langList.classList.toggle('hidden');
-        mobileNavList.classList.add('hidden');
-      });
-      document.querySelectorAll('#lang-list .lang-item').forEach(item => {
-        item.addEventListener('click', () => {
-          currentLang = item.getAttribute('data-lang');
-          renderI18n(currentLang);
-          langList.classList.add('hidden');
-        });
-      });
-      document.addEventListener('click', () => langList.classList.add('hidden'));
-    }
-
-    // 4. 轮播图核心函数（和主站一致，支持多轮播图）
-    function changeSlide(slideId, step) {
-      const slideBox = document.getElementById(slideId);
-      const slideInner = document.getElementById(`slideInner${slideId.replace('slide', '')}`);
-      const slideItems = slideInner.querySelectorAll('.slide-item');
-      const itemCount = slideItems.length;
-      let currentIndex = 0;
-
-      // 获取当前滚动位置，计算索引
-      const translateX = parseFloat(getComputedStyle(slideInner).transform.split(',')[4] || 0);
-      currentIndex = Math.round(-translateX / slideInner.clientWidth);
-
-      // 计算新索引，边界判断
-      let newIndex = currentIndex + step;
-      if (newIndex < 0) newIndex = itemCount - 1;
-      if (newIndex >= itemCount) newIndex = 0;
-
-      // 滚动到新索引
-      slideInner.style.transform = `translateX(-${newIndex * 100}%)`;
-    }
-
-    // 5. 新增：复制微信号功能（带三语提示）
-    function copyWechat() {
-      const wechat = 'wds051018';
-      navigator.clipboard.writeText(wechat).then(() => {
-        alert(langConfig[currentLang].copyTip);
-      }).catch(err => {
-        console.error('复制失败：', err);
-        alert('复制失败，请手动复制！');
-      });
-    }
-
-    // 页面初始化（按顺序执行）
-    window.onload = () => {
-      renderI18n(currentLang);
-      initMobileNav();
-      initLangSwitch();
-    };
-  </script>
+  if (current === 'hk') apply('hk');
+});
+</script>
 </body>
+
 </html>
