@@ -368,6 +368,20 @@ bgUpload.addEventListener('change', e => {
     });
   }, { threshold: 0.05, rootMargin: '0px 0px 0px 0px' });
   items.forEach(i => io.observe(i));
+  // 兜底：若观察器在部分环境（内嵌/无窗）未触发，把已在视口内的内容直接显示，避免文字永久隐藏
+  function forceVisibleInViewport() {
+    items.forEach(i => {
+      if (i.classList.contains('in')) return;
+      const r = i.getBoundingClientRect();
+      if (r.top < window.innerHeight * 0.95 && r.bottom > 0) {
+        i.style.transition = 'none';
+        i.classList.add('in');
+        requestAnimationFrame(() => { i.style.transition = ''; });
+      }
+    });
+  }
+  setTimeout(forceVisibleInViewport, 900);
+  window.addEventListener('scroll', forceVisibleInViewport, { passive: true });
 })();
 
 /* ===== 个人主页入口：喵嗷一声再跳转 ===== */
