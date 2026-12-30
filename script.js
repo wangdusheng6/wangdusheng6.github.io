@@ -323,7 +323,14 @@ langMenu.querySelectorAll('[data-lang]').forEach(item => {
 });
 document.addEventListener('click', () => langMenu.classList.remove('show'));
 
-navBtn.addEventListener('click', e => { e.stopPropagation(); sidebar.classList.toggle('open'); });
+navBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  if (window.innerWidth <= 900) {
+    sidebar.classList.toggle('open');
+  } else {
+    document.body.classList.toggle('collapsed');
+  }
+});
 sidebar.querySelectorAll('a.sb-item').forEach(a => {
   a.addEventListener('click', () => {
     sidebar.classList.remove('open');
@@ -359,9 +366,53 @@ bgUpload.addEventListener('change', e => {
     entries.forEach(en => {
       if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
     });
-  }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+  }, { threshold: 0.05, rootMargin: '0px 0px 0px 0px' });
   items.forEach(i => io.observe(i));
 })();
+
+/* ===== 个人主页入口：喵嗷一声再跳转 ===== */
+let meowCtx = null;
+function playMeow() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    meowCtx = meowCtx || new AC();
+    const ctx = meowCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 1900; filter.Q.value = 1;
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(680, t);
+    osc.frequency.linearRampToValueAtTime(1080, t + 0.13);
+    osc.frequency.linearRampToValueAtTime(500, t + 0.42);
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 18; lfoGain.gain.value = 40;
+    lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.28, t + 0.07);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); lfo.start(t);
+    osc.stop(t + 0.46); lfo.stop(t + 0.46);
+  } catch (e) { /* 音频不可用则直接跳转 */ }
+}
+document.querySelectorAll('[data-meow]').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    const href = a.href;
+    playMeow();
+    const meows = ['喵嗷~', '喵~', '喵呜~', '咕噜噜~'];
+    const bubble = document.createElement('span');
+    bubble.className = 'meow-bubble';
+    bubble.textContent = meows[Math.floor(Math.random() * meows.length)];
+    a.appendChild(bubble);
+    setTimeout(() => { window.location.href = href; }, 460);
+  });
+});
 
 /* ===== 初始化 ===== */
 renderI18n(currentLang);
