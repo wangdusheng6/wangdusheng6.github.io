@@ -206,7 +206,7 @@ h1.hero em{font-style:italic;color:var(--amber-soft);}
 /* 地板 */
 .floor{
   position:absolute;left:0;right:0;bottom:0;height:56%;
-  background:url("images/floor.jpg") center bottom / cover no-repeat;
+  background:url("images/floor.webp") center bottom / cover no-repeat;
   opacity:.94;
   -webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.55) 26%,#000 62%);
   mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.55) 26%,#000 62%);
