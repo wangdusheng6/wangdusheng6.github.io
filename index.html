@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>猫豆小窝 · Du 和 Sô 的小小天地</title>
+<title>猫豆小窝</title>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&amp;family=Noto+Serif+SC:wght@400;600;700&amp;display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 
@@ -17,9 +17,16 @@
 
 <!-- ===== 平铺顶栏 ===== -->
 <header id="topbar">
+  <button class="tb-item" type="button" id="nav-btn" aria-label="菜单">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <line x1="4" y1="7" x2="20" y2="7"></line>
+      <line x1="4" y1="12" x2="20" y2="12"></line>
+      <line x1="4" y1="17" x2="20" y2="17"></line>
+    </svg>
+  </button>
   <a class="brand" href="#home">
-    <img src="images/SoSoCat.png" alt="猫豆小窝">
-    <span class="bt"><b data-i18n="headerTitle">猫豆小窝</b><small data-i18n="headerSub">Du 和 Sô 的小小天地</small></span>
+    <img src="images/background1.jpg" alt="猫豆小窝">
+    <span class="bt"><b data-i18n="headerTitle">猫豆小窝</b></span>
   </a>
   <div class="topbar-right">
     <div class="lang-wrap">
@@ -32,23 +39,19 @@
         <div data-lang="eo" data-i18n="langEo">Esperanto</div>
       </div>
     </div>
-    <button class="tb-item only-mobile" type="button" id="nav-btn" data-i18n="navBtn">菜单</button>
   </div>
 </header>
 
 <!-- ===== 平铺侧栏 ===== -->
 <aside id="sidebar">
-  <div class="sb-title" data-i18n="sbTitle">小窝导航</div>
-  <a class="sb-item is-active" href="#home"><img src="images/SoSoCat.png" alt=""><span data-i18n="navHome">首页</span></a>
-  <a class="sb-item" href="#lanterns"><img src="images/carnival.png" alt=""><span data-i18n="navDoors">十二个角落</span></a>
-  <a class="sb-item" href="#about"><img src="images/background1.jpg" alt=""><span data-i18n="navAbout">关于我们</span></a>
-  <a class="sb-item" href="#contact"><img src="images/profile.png" alt=""><span data-i18n="navPersonal">个人主页</span></a>
-  <label class="sb-item"><img src="images/background2.jpg" alt=""><span data-i18n="navNight">换一张背景</span>
-    <input type="file" accept="image/*" id="bg-upload">
-  </label>
+  <a class="sb-item is-active" href="#home"><span data-i18n="navHome">首页</span></a>
+  <a class="sb-item" href="#lanterns"><span data-i18n="navDoors">十二个角落</span></a>
+  <a class="sb-item" href="#about"><span data-i18n="navAbout">关于我们</span></a>
+  <a class="sb-item" href="#contact"><span data-i18n="navPersonal">个人主页</span></a>
   <div class="sb-foot">
     <img class="sb-cloud" src="images/cloud-d.png" alt="">
   </div>
+  <input type="file" accept="image/*" id="bg-upload" hidden>
 </aside>
 
 <div class="shell">
@@ -60,11 +63,6 @@
         <div class="kicker" data-i18n="kicker">猫豆小窝 · 我们的小天地</div>
         <h1 class="hero"><span data-i18n="heroL1">进来坐坐，</span><br><em data-i18n="heroL2">这里是我们的窝</em></h1>
         <p class="hero-desc" data-i18n="heroDesc">这里住着笃笃猫和豆豆猫。日常的小事、喜欢的东西，还有一起做过的项目，我们都慢慢收在这里。地方不大，熟悉的东西倒是不少。</p>
-        <div class="stats">
-          <div class="stat"><b>12</b><span data-i18n="stat1">个角落</span></div>
-          <div class="stat"><b>3</b><span data-i18n="stat2">种语言</span></div>
-          <div class="stat"><b>1</b><span data-i18n="stat3">个小窝</span></div>
-        </div>
       </div>
     </div>
 
@@ -91,40 +89,40 @@
         <!-- 气泡：云朵框 -->
         <div class="bubbles" id="bubbles">
           <a class="bubble" style="--i:0" href="du.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b0.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b0.png?v=11" alt=""></span>
             <span class="b-name" data-i18n="d1n">笃笃猫</span></a>
-          <a class="bubble" style="--i:1" href="so.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b1.png" alt=""></span>
+          <a class="bubble" style="--i:1" href="https://sites.google.com/view/kumomatsu/home">
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b1.png?v=8" alt=""></span>
             <span class="b-name" data-i18n="d2n">豆豆猫</span></a>
           <a class="bubble" style="--i:2" href="520/index.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b2.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b2.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d3n">520 小径</span></a>
           <a class="bubble" style="--i:3" href="qingrenjie/index.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b3.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b3.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d4n">情人节</span></a>
           <a class="bubble" style="--i:4" href="carnival/index.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b4.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b4.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d5n">嘉年华</span></a>
           <a class="bubble" style="--i:5" href="carnival/jobseek.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b5.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b5.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d6n">求职</span></a>
           <a class="bubble" style="--i:6" href="crawlr/index.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b6.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b6.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d7n">Crawlr</span></a>
           <a class="bubble" style="--i:7" href="https://map.wanlonduducat.site/">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b7.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b7.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d8n">地图</span></a>
           <a class="bubble" style="--i:8" href="https://history.wanlonduducat.site/">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b8.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b8.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d9n">万龙编年史</span></a>
           <a class="bubble" style="--i:9" href="万宗经/index.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b9.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b9.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d10n">万宗经</span></a>
           <a class="bubble" style="--i:10" href="https://lesa.wanlonduducat.site/wanlon-lesa/index.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b10.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b10.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d11n">Wanlon Lesa</span></a>
           <a class="bubble" style="--i:11" href="kebiao.html">
-            <span class="b-core"><img class="b-pic" src="images/cloudshots/b11.png" alt=""></span>
+            <span class="b-core"><img class="b-pic" src="images/cloudshots/b11.png?v=7" alt=""></span>
             <span class="b-name" data-i18n="d12n">课表</span></a>
         </div>
       </div>
@@ -144,7 +142,7 @@
         <div class="rd-stage" id="book-pages">
           <section class="rd-page is-active">
             <a class="rd-card" href="du.html">
-              <span class="rd-media"><img src="images/profile.png" alt=""></span>
+              <span class="rd-media"><img src="images/thumb-du.jpg?v=4" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">01</span>
                 <b data-i18n="d1n">笃笃猫</b>
@@ -153,8 +151,8 @@
             </a>
           </section>
           <section class="rd-page">
-            <a class="rd-card" href="so.html">
-              <span class="rd-media"><img src="images/dot-portrait.jpg" alt=""></span>
+            <a class="rd-card" href="https://sites.google.com/view/kumomatsu/home">
+              <span class="rd-media"><img src="images/thumb-so.jpg" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">02</span>
                 <b data-i18n="d2n">豆豆猫</b>
@@ -164,7 +162,7 @@
           </section>
           <section class="rd-page">
             <a class="rd-card" href="520/index.html">
-              <span class="rd-media"><img src="images/photos/01.jpg" alt=""></span>
+              <span class="rd-media"><img src="images/thumb-520.jpg" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">03</span>
                 <b data-i18n="d3n">520 小径</b>
@@ -174,7 +172,7 @@
           </section>
           <section class="rd-page">
             <a class="rd-card" href="qingrenjie/index.html">
-              <span class="rd-media"><img src="images/photos/05.jpg" alt=""></span>
+              <span class="rd-media"><img src="images/thumb-qingrenjie.jpg" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">04</span>
                 <b data-i18n="d4n">情人节</b>
@@ -194,7 +192,7 @@
           </section>
           <section class="rd-page">
             <a class="rd-card" href="carnival/jobseek.html">
-              <span class="rd-media is-paper"><img src="images/Wanlon-logo6.png" alt=""></span>
+              <span class="rd-media"><img src="images/thumb-jobseek.jpg" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">06</span>
                 <b data-i18n="d6n">求职</b>
@@ -224,7 +222,7 @@
           </section>
           <section class="rd-page">
             <a class="rd-card" href="https://history.wanlonduducat.site/">
-              <span class="rd-media is-paper"><img src="images/Wanlon-book2.png" alt=""></span>
+              <span class="rd-media"><img src="images/thumb-history.jpg" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">09</span>
                 <b data-i18n="d9n">万龙编年史</b>
@@ -234,7 +232,7 @@
           </section>
           <section class="rd-page">
             <a class="rd-card" href="万宗经/index.html">
-              <span class="rd-media is-paper"><img src="images/Wanlon-book4.png" alt=""></span>
+              <span class="rd-media"><img src="images/thumb-sutra.jpg" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">10</span>
                 <b data-i18n="d10n">万宗经</b>
@@ -244,7 +242,7 @@
           </section>
           <section class="rd-page">
             <a class="rd-card" href="https://lesa.wanlonduducat.site/wanlon-lesa/index.html">
-              <span class="rd-media is-paper"><img src="images/Wanlon-logo3.png" alt=""></span>
+              <span class="rd-media"><img src="images/thumb-lesa.jpg" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">11</span>
                 <b data-i18n="d11n">Wanlon Lesa</b>
@@ -254,7 +252,7 @@
           </section>
           <section class="rd-page">
             <a class="rd-card" href="kebiao.html">
-              <span class="rd-media is-paper"><img src="images/crest.png" alt=""></span>
+              <span class="rd-media"><img src="images/thumb-kebiao.jpg" alt=""></span>
               <span class="rd-meta">
                 <span class="rd-idx">12</span>
                 <b data-i18n="d12n">课表</b>
@@ -277,10 +275,6 @@
     <img class="sec-cloud sec-cloud--about" src="images/cloud-d.png" alt="">
     <div class="wrap">
       <div class="about-grid">
-        <figure class="frame reveal">
-          <img src="images/background1.jpg" alt="笃笃猫和豆豆猫的手绘合影">
-          <figcaption data-i18n="aboutCap">Du &amp; Sô · 手绘</figcaption>
-        </figure>
         <div class="about-text reveal">
           <div class="kicker" data-i18n="aboutKicker">关于我们</div>
           <h2><span data-i18n="aboutTitleA">两个人，</span><em data-i18n="aboutTitleB">一个小窝</em></h2>
@@ -295,27 +289,20 @@
   <!-- ===== 个人主页 ===== -->
   <section id="contact">
     <div class="wrap">
-      <div class="sec-head reveal">
+      <div class="sec-head">
         <div class="kicker" data-i18n="contactKicker">各自的小天地</div>
         <h2><span data-i18n="contactTitle">个人主页</span></h2>
       </div>
-      <div class="duo reveal">
-        <a href="du.html"><img src="images/profile.png" alt=""><span><b data-i18n="btnDu">笃笃猫的个人主页</b><small>Du · Wanlon</small></span></a>
-        <a href="so.html"><img src="images/dot-portrait.jpg" alt=""><span><b data-i18n="btnSo">豆豆猫的个人主页</b><small>Sô</small></span></a>
+      <div class="duo">
+        <a class="duo-card" href="du.html" data-meow><img src="images/Wanlon-logo1b.png" alt="笃笃猫"></a>
+        <a class="duo-card" href="https://sites.google.com/view/kumomatsu/home" data-meow><img src="images/Wanlon-logo4c.png" alt="豆豆猫"></a>
       </div>
     </div>
   </section>
 
-  <footer>
-    <img class="sec-cloud sec-cloud--foot" src="images/cloud-c.png" alt="">
-    <div class="foot-inner">
-      <span class="foot-note" data-i18n="footNote">猫豆小窝 · 欢迎常来坐坐</span>
-      <span class="copyright" data-i18n="copyright">喵喵哒咪咪哒咪喵哒咕嘟哒</span>
-    </div>
-  </footer>
 
 </div>
 
-<script src="script.js"></script>
+<script src="script.js?v=12"></script>
 </body>
 </html>
