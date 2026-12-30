@@ -139,7 +139,7 @@ function renderI18n(lang) {
 /* ===== 天上慢慢飘的云（网上下载的云朵图） ===== */
 (function buildClouds() {
   const field = document.getElementById('cloud-field');
-  const srcs = ['images/cloud-d.png', 'images/cloud-b.png', 'images/cloud-a.png', 'images/cloud-d.png', 'images/cloud-c.png'];
+  const srcs = ['images/cloud-d.webp', 'images/cloud-b.webp', 'images/cloud-a.webp', 'images/cloud-d.webp', 'images/cloud-c.webp'];
   srcs.forEach((src, i) => {
     const img = document.createElement('img');
     img.className = 'cloud-drift';
